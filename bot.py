@@ -82,7 +82,7 @@ HTML_PAGE = """<!DOCTYPE html>
         <input type="text" id="name" placeholder="Название (например: Яндекс Плюс)">
         <div class="row">
             <input type="number" id="price" placeholder="Цена (₽)">
-            <input type="number" id="day" min="1" max="31" placeholder="День (1-31)">
+            <input type="number" id="day" min="1" max="31" placeholder="Дата списания (1-31)">
         </div>
         <label class="checkbox-row">
             <input type="checkbox" id="isTrial">
