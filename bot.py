@@ -21,7 +21,8 @@ HTML_PAGE = """<!DOCTYPE html>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>АнтиСписание</title>
-    <script src="https://telegram.org"></script>
+        <script src="https://telegram.org"></script>
+        
     <style>
         :root {
             --bg: var(--tg-theme-bg-color, #ffffff);
@@ -94,10 +95,10 @@ HTML_PAGE = """<!DOCTYPE html>
     <div class="sub-list" id="subList"></div>
 
     <script>
-        const tg = window.Telegram.WebApp;
-        tg.expand();
+        const tg = window.Telegram ? window.Telegram.WebApp : null;
+        if (tg) tg.expand();
         const userId = tg.initDataUnsafe?.user?.id || 123456789;
-
+        
         async function loadSubscriptions() {
             const res = await fetch(`/api/subs?user_id=${userId}`);
             const data = await res.json();
