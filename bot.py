@@ -1,6 +1,7 @@
 import asyncio
+import asyncio
 import os
-from datetime import datetime
+from datetime import datetime, timezone, timedelta
 import aiosqlite
 from aiohttp import web, ClientSession
 from aiogram import Bot, Dispatcher, types
@@ -208,11 +209,34 @@ async def get_subs(request):
 
 async def add_sub(request):
     data = await request.json()
-    async with aiosqlite.connect(DB_PATH) as db:
-        await db.execute("INSERT INTO subscriptions (user_id, name, price, billing_day, is_trial) VALUES (?, ?, ?, ?, ?)", (int(data["user_id"]), data["name"], float(data["price"]), int(data["billing_day"]), int(data.get("is_trial", 0))))
-        await db.commit()
-    return web.json_response({"status": "ok"})
+    user_id = int(data["user_id"])
+    name = data["name"]
+    price = float(data["price"])
+    billing_day = int(data["billing_day"])
+    is_trial = int(data.get("is_trial", 0))
 
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute(
+            "INSERT INTO subscriptions (user_id, name, price, billing_day, is_trial) VALUES (?, ?, ?, ?, ?)",
+            (user_id, name, price, billing_day, is_trial)
+        )
+        await db.commit()
+
+    msk_now = datetime.now(timezone(timedelta(hours=3)))
+    tomorrow_day = (msk_now + timedelta(days=1)).day
+    if billing_day == tomorrow_day:
+        prefix = "⚠️ ЗАВТРА ЗАКАНЧИВАЕТСЯ ПРОБНЫЙ ПЕРИОД!" if is_trial else "🔔 Напоминание о списании"
+        try:
+            await bot.send_message(
+                user_id,
+                f"{prefix}\n\nЗавтра ({tomorrow_day}-го числа) спишется {price} ₽ за **{name}**.",
+                parse_mode="Markdown"
+            )
+        except Exception:
+            pass
+
+    return web.json_response({"status": "ok"})
+    
 async def delete_sub(request):
     sub_id = request.match_info.get("id")
     async with aiosqlite.connect(DB_PATH) as db:
