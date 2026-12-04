@@ -92,83 +92,81 @@ HTML_PAGE = """<!DOCTYPE html>
     </div>
     <h3 style="margin: 0 0 12px; font-size: 17px;">Мои активные подписки</h3>
     <div class="sub-list" id="subList"></div>
-
-    <script>
-        const tg = window.Telegram ? window.Telegram.WebApp : null;
-        if (tg) tg.expand();
-        const userId = tg.initDataUnsafe?.user?.id || 123456789;
-        
-        async function loadSubscriptions() {
-            const res = await fetch(`/api/subs?user_id=${userId}`);
-            const data = await res.json();
-            const list = document.getElementById('subList');
-            list.innerHTML = '';
-            let monthSum = 0;
-
-            if (data.subscriptions.length === 0) {
-                list.innerHTML = '<p style="color: var(--hint); text-align: center;">Пока нет добавленных подписок</p>';
+        <script>
+        var userId = 123456789;
+        try {
+            if (window.Telegram && window.Telegram.WebApp) {
+                window.Telegram.WebApp.expand();
+                if (window.Telegram.WebApp.initDataUnsafe && window.Telegram.WebApp.initDataUnsafe.user) {
+                    userId = window.Telegram.WebApp.initDataUnsafe.user.id;
+                }
             }
+        } catch (e) {}
 
-            data.subscriptions.forEach(sub => {
-                monthSum += sub.price;
-                const trialBadge = sub.is_trial ? '<span class="badge-trial">ТРИАЛ</span>' : '';
-                list.innerHTML += `
-                    <div class="sub-item">
-                        <div class="sub-info">
-                            <h4>${sub.name} ${trialBadge}</h4>
-                            <span>Списание ${sub.billing_day}-го числа</span>
-                        </div>
-                        <div class="sub-right">
-                            <span class="price">${sub.price} ₽</span>
-                            <button class="del-btn" onclick="deleteSubscription(${sub.id})">✕</button>
-                        </div>
-                    </div>
-                `;
-            });
-            document.getElementById('totalMonth').innerText = `${monthSum.toLocaleString('ru-RU')} ₽`;
-            document.getElementById('totalYear').innerText = `В год уходит: ${(monthSum * 12).toLocaleString('ru-RU')} ₽`;
+        async function loadSubscriptions() {
+            try {
+                var res = await fetch('/api/subs?user_id=' + userId);
+                var data = await res.json();
+                var list = document.getElementById('subList');
+                list.innerHTML = '';
+                var monthSum = 0;
+
+                if (!data.subscriptions || data.subscriptions.length === 0) {
+                    list.innerHTML = '<p style="color: var(--hint); text-align: center;">Пока нет добавленных подписок</p>';
+                } else {
+                    for (var i = 0; i < data.subscriptions.length; i++) {
+                        var sub = data.subscriptions[i];
+                        monthSum += sub.price;
+                        var badge = sub.is_trial ? '<span class="badge-trial">ТРИАЛ</span>' : '';
+                        list.innerHTML += '<div class="sub-item"><div class="sub-info"><h4>' + sub.name + ' ' + badge + '</h4><span>Списание ' + sub.billing_day + '-го числа</span></div><div class="sub-right"><span class="price">' + sub.price + ' ₽</span><button class="del-btn" onclick="deleteSubscription(' + sub.id + ')">✕</button></div></div>';
+                    }
+                }
+                document.getElementById('totalMonth').innerText = monthSum.toLocaleString('ru-RU') + ' ₽';
+                document.getElementById('totalYear').innerText = 'В год уходит: ' + (monthSum * 12).toLocaleString('ru-RU') + ' ₽';
+            } catch (err) {
+                alert('Ошибка загрузки: ' + err.message);
+            }
         }
 
         async function addSubscription() {
-            const name = document.getElementById('name').value.trim();
-            const price = parseFloat(document.getElementById('price').value);
-            const billing_day = parseInt(document.getElementById('day').value);
-            const is_trial = document.getElementById('isTrial').checked ? 1 : 0;
+            var name = document.getElementById('name').value.trim();
+            var price = parseFloat(document.getElementById('price').value);
+            var billing_day = parseInt(document.getElementById('day').value);
+            var is_trial = document.getElementById('isTrial').checked ? 1 : 0;
 
             if (!name || isNaN(price) || isNaN(billing_day) || billing_day < 1 || billing_day > 31) {
-                tg.showAlert("Заполните корректно название, цену и день списания (1-31).");
+                alert('Заполните название, цену и день списания (от 1 до 31)');
                 return;
             }
 
-            await fetch('/api/subs', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ user_id: userId, name, price, billing_day, is_trial })
-            });
-
-            document.getElementById('name').value = '';
-            document.getElementById('price').value = '';
-            document.getElementById('day').value = '';
-            document.getElementById('isTrial').checked = false;
-            if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
-            loadSubscriptions();
+            try {
+                var res = await fetch('/api/subs', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ user_id: userId, name: name, price: price, billing_day: billing_day, is_trial: is_trial })
+                });
+                if (!res.ok) {
+                    alert('Сервер вернул ошибку: ' + res.status);
+                    return;
+                }
+                document.getElementById('name').value = '';
+                document.getElementById('price').value = '';
+                document.getElementById('day').value = '';
+                document.getElementById('isTrial').checked = false;
+                loadSubscriptions();
+            } catch (err) {
+                alert('Ошибка при сохранении: ' + err.message);
+            }
         }
 
         async function deleteSubscription(id) {
-            await fetch(`/api/subs/${id}`, { method: 'DELETE' });
-            if (tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
+            await fetch('/api/subs/' + id, { method: 'DELETE' });
             loadSubscriptions();
         }
 
         loadSubscriptions();
     </script>
-<script>
-<script>
-window.addEventListener('error', function(e) {
-    alert("Детали: " + e.message + " | Файл: " + e.filename + " | Стр: " + e.lineno);
-}, true);
-</script>
-
+    
 </body>
 </html>"""
 
