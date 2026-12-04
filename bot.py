@@ -163,10 +163,12 @@ HTML_PAGE = """<!DOCTYPE html>
         loadSubscriptions();
     </script>
 <script>
-window.onerror = function(msg, url, line) {
-    alert("Ошибка JS: " + msg + " (строка " + line + ")");
-};
+<script>
+window.addEventListener('error', function(e) {
+    alert("Детали: " + e.message + " | Файл: " + e.filename + " | Стр: " + e.lineno);
+}, true);
 </script>
+
 </body>
 </html>"""
 
