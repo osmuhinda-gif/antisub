@@ -227,4 +227,4 @@ async def main():
     asyncio.create_task(keep_alive())
     await dp.start_polling(bot)
     if name == "main":
-    asyncio.run(main())
+        asyncio.run(main())
