@@ -214,17 +214,27 @@ async def keep_alive():
                 pass
 
 async def main():
-    await init_db()
-    app = web.Application()
-    app.router.add_get("/", index_handler)
-    app.router.add_get("/api/subs", get_subs)
-    app.router.add_post("/api/subs", add_sub)
-    app.router.add_delete("/api/subs/{id}", delete_sub)
-    runner = web.AppRunner(app)
-    await runner.setup()
-    site = web.TCPSite(runner, "0.0.0.0", PORT)
-    await site.start()
-    asyncio.create_task(keep_alive())
-    await dp.start_polling(bot)
-    if name == "main":
-        asyncio.run(main())
+    try:
+        print("1. Init DB...", flush=True)
+        await init_db()
+        app = web.Application()
+        app.router.add_get("/", index_handler)
+        app.router.add_get("/api/subs", get_subs)
+        app.router.add_post("/api/subs", add_sub)
+        app.router.add_delete("/api/subs/{id}", delete_sub)
+        runner = web.AppRunner(app)
+        await runner.setup()
+        site = web.TCPSite(runner, "0.0.0.0", PORT)
+        await site.start()
+        print(f"2. Web server started on port {PORT}", flush=True)
+        asyncio.create_task(keep_alive())
+        print("3. Starting bot polling...", flush=True)
+        await dp.start_polling(bot)
+    except Exception as e:
+        import traceback
+        print("CRITICAL ERROR:", e, flush=True)
+        traceback.print_exc()
+
+if __name__ == "__main__":
+    asyncio.run(main())
+    
