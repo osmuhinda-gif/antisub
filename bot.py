@@ -1,0 +1,230 @@
+import asyncio
+import os
+from datetime import datetime
+import aiosqlite
+from aiohttp import web, ClientSession
+from aiogram import Bot, Dispatcher, types
+from aiogram.filters import CommandStart
+from aiogram.types import WebAppInfo, InlineKeyboardMarkup, InlineKeyboardButton
+
+BOT_TOKEN = os.getenv("BOT_TOKEN")
+WEBAPP_URL = os.getenv("RENDER_EXTERNAL_URL", "https://example.com")
+PORT = int(os.getenv("PORT", 8080))
+DB_PATH = "subscriptions.db"
+
+bot = Bot(token=BOT_TOKEN)
+dp = Dispatcher()
+
+HTML_PAGE = """<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>АнтиСписание</title>
+    <script src="https://telegram.org"></script>
+    <style>
+        :root {
+            --bg: var(--tg-theme-bg-color, #ffffff);
+            --secondary-bg: var(--tg-theme-secondary-bg-color, #f4f4f5);
+            --text: var(--tg-theme-text-color, #18181b);
+            --hint: var(--tg-theme-hint-color, #71717a);
+            --btn: var(--tg-theme-button-color, #2563eb);
+            --btn-text: var(--tg-theme-button-text-color, #ffffff);
+        }
+        * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+        body { background: var(--bg); color: var(--text); margin: 0; padding: 16px; }
+        .card-summary {
+            background: linear-gradient(135deg, var(--btn), #4f46e5);
+            color: #fff; padding: 20px; border-radius: 16px; margin-bottom: 20px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        .card-summary h2 { margin: 0; font-size: 32px; }
+        .card-summary p { margin: 4px 0 0; opacity: 0.85; font-size: 14px; }
+        .form-box {
+            background: var(--secondary-bg); padding: 14px; border-radius: 14px;
+            margin-bottom: 20px; display: flex; flex-direction: column; gap: 10px;
+        }
+        input {
+            width: 100%; padding: 12px; border-radius: 10px;
+            border: 1px solid rgba(128,128,128,0.2); background: var(--bg);
+            color: var(--text); font-size: 15px;
+        }
+        .row { display: flex; gap: 10px; }
+        .checkbox-row { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--hint); }
+        .checkbox-row input { width: auto; }
+        button.primary {
+            background: var(--btn); color: var(--btn-text); border: none;
+            padding: 13px; border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer;
+        }
+        .sub-list { display: flex; flex-direction: column; gap: 10px; }
+        .sub-item {
+            background: var(--secondary-bg); padding: 14px; border-radius: 12px;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .sub-info h4 { margin: 0 0 4px; font-size: 16px; display: flex; align-items: center; gap: 6px; }
+        .sub-info span { font-size: 13px; color: var(--hint); }
+        .badge-trial { background: #ef4444; color: #fff; font-size: 10px; padding: 2px 6px; border-radius: 6px; font-weight: bold; }
+        .sub-right { display: flex; align-items: center; gap: 12px; }
+        .price { font-weight: 700; font-size: 16px; }
+        .del-btn {
+            background: rgba(239, 68, 68, 0.15); color: #ef4444; border: none;
+            width: 30px; height: 30px; border-radius: 8px; cursor: pointer; font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="card-summary">
+        <p>Расходы на подписки в месяц</p>
+        <h2 id="totalMonth">0 ₽</h2>
+        <p id="totalYear">В год: 0 ₽</p>
+    </div>
+    <div class="form-box">
+        <input type="text" id="name" placeholder="Название (например: Яндекс Плюс)">
+        <div class="row">
+            <input type="number" id="price" placeholder="Цена (₽)">
+            <input type="number" id="day" min="1" max="31" placeholder="День (1-31)">
+        </div>
+        <label class="checkbox-row">
+            <input type="checkbox" id="isTrial">
+            Это пробный период (напомнить жестче!)
+        </label>
+        <button class="primary" onclick="addSubscription()">+ Добавить подписку</button>
+    </div>
+    <h3 style="margin: 0 0 12px; font-size: 17px;">Мои активные подписки</h3>
+    <div class="sub-list" id="subList"></div>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.expand();
+        const userId = tg.initDataUnsafe?.user?.id || 123456789;
+
+        async function loadSubscriptions() {
+            const res = await fetch(`/api/subs?user_id=${userId}`);
+            const data = await res.json();
+            const list = document.getElementById('subList');
+            list.innerHTML = '';
+            let monthSum = 0;
+
+            if (data.subscriptions.length === 0) {
+                list.innerHTML = '<p style="color: var(--hint); text-align: center;">Пока нет добавленных подписок</p>';
+            }
+
+            data.subscriptions.forEach(sub => {
+                monthSum += sub.price;
+                const trialBadge = sub.is_trial ? '<span class="badge-trial">ТРИАЛ</span>' : '';
+                list.innerHTML += `
+                    <div class="sub-item">
+                        <div class="sub-info">
+                            <h4>${sub.name} ${trialBadge}</h4>
+                            <span>Списание ${sub.billing_day}-го числа</span>
+                        </div>
+                        <div class="sub-right">
+                            <span class="price">${sub.price} ₽</span>
+                            <button class="del-btn" onclick="deleteSubscription(${sub.id})">✕</button>
+                        </div>
+                    </div>
+                `;
+            });
+            document.getElementById('totalMonth').innerText = `${monthSum.toLocaleString('ru-RU')} ₽`;
+            document.getElementById('totalYear').innerText = `В год уходит: ${(monthSum * 12).toLocaleString('ru-RU')} ₽`;
+        }
+
+        async function addSubscription() {
+            const name = document.getElementById('name').value.trim();
+            const price = parseFloat(document.getElementById('price').value);
+            const billing_day = parseInt(document.getElementById('day').value);
+            const is_trial = document.getElementById('isTrial').checked ? 1 : 0;
+
+            if (!name || isNaN(price) || isNaN(billing_day) || billing_day < 1 || billing_day > 31) {
+                tg.showAlert("Заполните корректно название, цену и день списания (1-31).");
+                return;
+            }
+
+            await fetch('/api/subs', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ user_id: userId, name, price, billing_day, is_trial })
+            });
+
+            document.getElementById('name').value = '';
+            document.getElementById('price').value = '';
+            document.getElementById('day').value = '';
+            document.getElementById('isTrial').checked = false;
+            if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+            loadSubscriptions();
+        }
+
+        async function deleteSubscription(id) {
+            await fetch(`/api/subs/${id}`, { method: 'DELETE' });
+            if (tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
+            loadSubscriptions();
+        }
+
+        loadSubscriptions();
+    </script>
+</body>
+</html>"""
+
+async def init_db():
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("CREATE TABLE IF NOT EXISTS subscriptions (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, name TEXT NOT NULL, price REAL NOT NULL, billing_day INTEGER NOT NULL, is_trial INTEGER DEFAULT 0)")
+        await db.commit()
+
+@dp.message(CommandStart())
+async def cmd_start(message: types.Message):
+    kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="💳 Открыть менеджер подписок", web_app=WebAppInfo(url=WEBAPP_URL))]])
+    await message.answer(f"Привет, {message.from_user.first_name}! 👋\n\nНажми кнопку ниже, чтобы открыть приложение для контроля подписок:", reply_markup=kb)
+
+async def index_handler(request):
+    return web.Response(text=HTML_PAGE, content_type="text/html")
+
+async def get_subs(request):
+    user_id = request.query.get("user_id")
+    if not user_id:
+        return web.json_response({"error": "No user_id"}, status=400)
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        cursor = await db.execute("SELECT * FROM subscriptions WHERE user_id = ? ORDER BY billing_day ASC", (int(user_id),))
+        rows = await cursor.fetchall()
+        subs = [dict(row) for row in rows]
+    return web.json_response({"subscriptions": subs})
+
+async def add_sub(request):
+    data = await request.json()
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("INSERT INTO subscriptions (user_id, name, price, billing_day, is_trial) VALUES (?, ?, ?, ?, ?)", (int(data["user_id"]), data["name"], float(data["price"]), int(data["billing_day"]), int(data.get("is_trial", 0))))
+        await db.commit()
+    return web.json_response({"status": "ok"})
+
+async def delete_sub(request):
+    sub_id = request.match_info.get("id")
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("DELETE FROM subscriptions WHERE id = ?", (int(sub_id),))
+        await db.commit()
+    return web.json_response({"status": "ok"})
+
+async def keep_alive():
+    while True:
+        await asyncio.sleep(600)
+        if WEBAPP_URL.startswith("https://"):
+            try:
+                async with ClientSession() as session:
+                    await session.get(WEBAPP_URL)
+            except Exception:
+                pass
+
+async def main():
+    await init_db()
+    app = web.Application()
+    app.router.add_get("/", index_handler)
+    app.router.add_get("/api/subs", get_subs)
+  app.router.add_post("/api/subs", add_sub)
+app.router.add_delete("/api/subs/{id}", delete_sub)
+runner = web.AppRunner(app)
+await runner.setup()
+site = web.TCPSite(runner, "0.0.0.0", PORT)
+await site.start()
+asyncio.create_task(keep_alive())
+await dp.start_polling(bot)
+if name == "main":
+asyncio.run(main())
