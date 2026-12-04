@@ -172,9 +172,21 @@ async def init_db():
 
 @dp.message(CommandStart())
 async def cmd_start(message: types.Message):
-    kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="💳 Открыть менеджер подписок", web_app=WebAppInfo(url=WEBAPP_URL))]])
-    await message.answer(f"Привет, {message.from_user.first_name}! 👋\n\nНажми кнопку ниже, чтобы открыть приложение для контроля подписок:", reply_markup=kb)
-
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="💳 Мои подписки", web_app=WebAppInfo(url=WEBAPP_URL))]
+    ])
+    await message.answer(
+        f"Привет, {message.from_user.first_name}! 👋\n\n"
+        "Знаешь, сколько денег тихо утекает с карты на забытые подписки и пробные периоды за год? Обычно от 15 000 до 40 000 ₽ 💸\n\n"
+        "Я помогу взять все автосписания под жесткий контроль:\n"
+        "• покажу реальную сумму трат в месяц и год\n"
+        "• напомню отключить триал до списания\n"
+        "• помогу навести порядок в регулярных платежах\n\n"
+        "Жми кнопку ниже и проверь свои подписки за 30 секунд 👇",
+        reply_markup=kb
+    )
+    
+    
 async def index_handler(request):
     return web.Response(text=HTML_PAGE, content_type="text/html")
 
