@@ -573,7 +573,7 @@ async def cmd_start(message: types.Message):
         "Жми кнопку ниже и проверь свои подписки за 30 секунд 👇",
         reply_markup=kb
 )
-                @dp.message(lambda m: m.text == "/admin" and m.from_user.id == ADMIN_ID)
+@dp.message(lambda m: m.text == "/admin" and m.from_user.id == ADMIN_ID)
 async def admin_panel(message: types.Message):
     async with aiosqlite.connect(DB_PATH) as db:
         u_cur = await db.execute("SELECT COUNT(*), SUM(ref_count), SUM(saved_month) FROM users")
