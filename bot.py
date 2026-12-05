@@ -76,7 +76,6 @@ HTML_PAGE = """<!DOCTYPE html>
     </style>
 </head>
 <body>
-
     <script>
         var userId = 123456789;
         try {
@@ -104,7 +103,8 @@ HTML_PAGE = """<!DOCTYPE html>
             return 'https://ya.ru' + encodeURIComponent('как отключить подписку ' + name);
         }
 
-        function manageSubscription(name) {
+        function manageSubscription(btn) {
+            var name = btn.getAttribute('data-name') || '';
             var url = getManageUrl(name);
             if (window.Telegram && window.Telegram.WebApp) {
                 if (url.indexOf('https://t.me') === 0) {
@@ -132,8 +132,8 @@ HTML_PAGE = """<!DOCTYPE html>
                         var sub = data.subscriptions[i];
                         monthSum += sub.price;
                         var badge = sub.is_trial ? '<span class="badge-trial">ПРОБНЫЙ</span>' : '';
-                        var safeName = sub.name.replace(/'/g, "");
-                        list.innerHTML += '<div class="sub-item" style="flex-direction: column; align-items: stretch; gap: 10px;"><div style="display: flex; justify-content: space-between; align-items: center;"><div class="sub-info"><h4>' + sub.name + ' ' + badge + '</h4><span>Списание ' + sub.billing_day + '-го числа</span></div><span class="price">' + sub.price + ' ₽</span></div><div style="display: flex; justify-content: flex-end; align-items: center; gap: 8px; border-top: 1px solid rgba(128,128,128,0.12); padding-top: 8px;"><button onclick="manageSubscription(\'' + safeName + '\')" style="background: rgba(37, 99, 235, 0.12); color: var(--btn); border: none; padding: 6px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer;">Управлять ↗</button><button class="del-btn" onclick="deleteSubscription(' + sub.id + ')">✕</button></div></div>';
+                        var cleanName = sub.name.replace(/"/g, '');
+                        list.innerHTML += '<div class="sub-item" style="flex-direction: column; align-items: stretch; gap: 10px;"><div style="display: flex; justify-content: space-between; align-items: center;"><div class="sub-info"><h4>' + sub.name + ' ' + badge + '</h4><span>Списание ' + sub.billing_day + '-го числа</span></div><span class="price">' + sub.price + ' ₽</span></div><div style="display: flex; justify-content: flex-end; align-items: center; gap: 8px; border-top: 1px solid rgba(128,128,128,0.12); padding-top: 8px;"><button data-name="' + cleanName + '" onclick="manageSubscription(this)" style="background: rgba(37, 99, 235, 0.12); color: var(--btn); border: none; padding: 6px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer;">Управлять ↗</button><button class="del-btn" onclick="deleteSubscription(' + sub.id + ')">✕</button></div></div>';
                     }
                 }
                 document.getElementById('totalMonth').innerText = monthSum.toLocaleString('ru-RU') + ' ₽';
