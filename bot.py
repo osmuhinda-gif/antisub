@@ -1,10 +1,8 @@
 import asyncio
-import asyncio
 import os
 import re
 import secrets
 from datetime import datetime, timezone, timedelta
-import libsql_client
 from aiohttp import web, ClientSession
 from aiogram import Bot, Dispatcher, types
 from aiogram.filters import CommandStart
@@ -13,32 +11,51 @@ from aiogram.types import WebAppInfo, InlineKeyboardMarkup, InlineKeyboardButton
 BOT_TOKEN = os.getenv("BOT_TOKEN")
 WEBAPP_URL = os.getenv("RENDER_EXTERNAL_URL", "https://example.com")
 PORT = int(os.getenv("PORT", 8080))
-TURSO_URL = os.getenv("TURSO_URL", "").replace("libsql://", "https://")
+TURSO_URL = os.getenv("TURSO_URL", "").replace("libsql://", "https://").rstrip("/")
 TURSO_TOKEN = os.getenv("TURSO_TOKEN", "")
 BOT_USERNAME_CACHE = "antisub_app_bot"
 ADMIN_ID = 7212266417
 
+def _to_arg(v):
+    if v is None: return {"type": "null"}
+    if isinstance(v, bool): return {"type": "integer", "value": "1" if v else "0"}
+    if isinstance(v, int): return {"type": "integer", "value": str(v)}
+    if isinstance(v, float): return {"type": "float", "value": v}
+    return {"type": "text", "value": str(v)}
+
+def _from_val(c):
+    if not c or c.get("type") == "null": return None
+    t, v = c.get("type"), c.get("value")
+    if t == "integer": return int(v)
+    if t == "float": return float(v)
+    return v
+
 class TursoCursor:
-    def __init__(self, rs, cols):
-        self._rows = [dict(zip(cols, r)) if cols else tuple(r) for r in rs.rows]
-        self._raw = [tuple(r) for r in rs.rows]
+    def __init__(self, rows, cols):
+        self._raw = [tuple(_from_val(x) for x in r) for r in rows]
+        self._dicts = [dict(zip(cols, r)) for r in self._raw] if cols else self._raw
     async def fetchone(self):
         return self._raw[0] if self._raw else None
     async def fetchall(self):
-        return self._rows if self._rows else []
-        
+        return self._dicts
+
 class TursoConn:
     def __init__(self):
         self.row_factory = None
-        self._client = libsql_client.create_client(url=TURSO_URL, auth_token=TURSO_TOKEN)
+        self._session = None
     async def __aenter__(self):
+        self._session = ClientSession()
         return self
     async def __aexit__(self, *args):
-        await self._client.close()
+        if self._session: await self._session.close()
     async def execute(self, sql, params=()):
-        rs = await self._client.execute(sql, list(params))
-        cols = rs.columns if self.row_factory else None
-        return TursoCursor(rs, cols)
+        payload = {"requests": [{"type": "execute", "stmt": {"sql": sql, "args": [_to_arg(p) for p in params]}}, {"type": "close"}]}
+        headers = {"Authorization": f"Bearer {TURSO_TOKEN}", "Content-Type": "application/json"}
+        async with self._session.post(f"{TURSO_URL}/v2/pipeline", json=payload, headers=headers) as resp:
+            data = await resp.json()
+            res = data["results"][0]["response"]["result"]
+            cols = [c["name"] for c in res.get("cols", [])] if self.row_factory else None
+            return TursoCursor(res.get("rows", []), cols)
     async def commit(self):
         pass
 
