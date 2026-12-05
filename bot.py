@@ -654,6 +654,7 @@ async def add_sub(request):
         except Exception:
             pass
     return web.json_response({"status": "ok"})
+    
     async def parse_sms_api(request):
     data = await request.json()
     user_id = int(data["user_id"])
@@ -673,6 +674,7 @@ async def add_sub(request):
     ]
     added = 0
     today_day = datetime.now(timezone(timedelta(hours=3))).day
+    
     async with aiosqlite.connect(DB_PATH) as db:
         await ensure_user(db, user_id)
         for key, title, def_price in known:
