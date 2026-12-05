@@ -109,6 +109,35 @@ HTML_PAGE = """<!DOCTYPE html>
             }
         } catch (e) {}
 
+                function getManageUrl(name) {
+            var n = name.toLowerCase();
+            if (n.indexOf('яндекс') !== -1 || n.indexOf('yandex') !== -1 || n.indexOf('плюс') !== -1) return 'https://yandex.ru';
+            if (n.indexOf('кинопоиск') !== -1) return 'https://kinopoisk.ru';
+            if (n.indexOf('телеграм') !== -1 || n.indexOf('telegram') !== -1) return 'https://t.me';
+            if (n.indexOf('вк') !== -1 || n.indexOf('vk') !== -1) return 'https://vk.com';
+            if (n.indexOf('сбер') !== -1 || n.indexOf('прайм') !== -1) return 'https://sberbank.com';
+            if (n.indexOf('тинькофф') !== -1 || n.indexOf('т-банк') !== -1 || n.indexOf('pro') !== -1) return 'https://tbank.ru';
+            if (n.indexOf('озон') !== -1 || n.indexOf('ozon') !== -1) return 'https://ozon.ru';
+            if (n.indexOf('иви') !== -1 || n.indexOf('ivi') !== -1) return 'https://ivi.ru';
+            if (n.indexOf('окко') !== -1 || n.indexOf('okko') !== -1) return 'https://okko.tv';
+            if (n.indexOf('wink') !== -1 || n.indexOf('винк') !== -1) return 'https://wink.ru';
+            if (n.indexOf('мтс') !== -1 || n.indexOf('mts') !== -1) return 'https://mts.ru';
+            return 'https://yandex.ru' + encodeURIComponent('как отключить подписку ' + name);
+        }
+
+        function manageSubscription(name) {
+            var url = getManageUrl(name);
+            if (window.Telegram && window.Telegram.WebApp) {
+                if (url.indexOf('https://t.me') === 0) {
+                    window.Telegram.WebApp.openTelegramLink(url);
+                } else {
+                    window.Telegram.WebApp.openLink(url);
+                }
+            } else {
+                window.open(url, '_blank');
+            }
+        }
+
         async function loadSubscriptions() {
             try {
                 var res = await fetch('/api/subs?user_id=' + userId);
@@ -123,8 +152,9 @@ HTML_PAGE = """<!DOCTYPE html>
                     for (var i = 0; i < data.subscriptions.length; i++) {
                         var sub = data.subscriptions[i];
                         monthSum += sub.price;
-                        var badge = sub.is_trial ? '<span class="badge-trial">ТРИАЛ</span>' : '';
-                        list.innerHTML += '<div class="sub-item"><div class="sub-info"><h4>' + sub.name + ' ' + badge + '</h4><span>Списание ' + sub.billing_day + '-го числа</span></div><div class="sub-right"><span class="price">' + sub.price + ' ₽</span><button class="del-btn" onclick="deleteSubscription(' + sub.id + ')">✕</button></div></div>';
+                        var badge = sub.is_trial ? '<span class="badge-trial">ПРОБНЫЙ</span>' : '';
+                        var safeName = sub.name.replace(/'/g, "");
+                        list.innerHTML += '<div class="sub-item" style="flex-direction: column; align-items: stretch; gap: 10px;"><div style="display: flex; justify-content: space-between; align-items: center;"><div class="sub-info"><h4>' + sub.name + ' ' + badge + '</h4><span>Списание ' + sub.billing_day + '-го числа</span></div><span class="price">' + sub.price + ' ₽</span></div><div style="display: flex; justify-content: flex-end; align-items: center; gap: 8px; border-top: 1px solid rgba(128,128,128,0.12); padding-top: 8px;"><button onclick="manageSubscription(\'' + safeName + '\')" style="background: rgba(37, 99, 235, 0.12); color: var(--btn); border: none; padding: 6px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer;">Управлять ↗</button><button class="del-btn" onclick="deleteSubscription(' + sub.id + ')">✕</button></div></div>';
                     }
                 }
                 document.getElementById('totalMonth').innerText = monthSum.toLocaleString('ru-RU') + ' ₽';
