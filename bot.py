@@ -110,19 +110,26 @@ HTML_PAGE = """<!DOCTYPE html>
             }
         } catch (e) {}
 
-        function getManageUrl(name) {
+                function getManageUrl(name) {
             var n = name.toLowerCase();
-            if (n.indexOf('яндекс') !== -1 || n.indexOf('yandex') !== -1 || n.indexOf('плюс') !== -1) return 'https://yandex.ru';
-            if (n.indexOf('кинопоиск') !== -1) return 'https://kinopoisk.ru';
-            if (n.indexOf('телеграм') !== -1 || n.indexOf('telegram') !== -1) return 'https://t.me';
-            if (n.indexOf('вк') !== -1 || n.indexOf('vk') !== -1) return 'https://vk.com';
-            if (n.indexOf('сбер') !== -1 || n.indexOf('прайм') !== -1) return 'https://sberbank.com';
-            if (n.indexOf('тинькофф') !== -1 || n.indexOf('т-банк') !== -1 || n.indexOf('pro') !== -1) return 'https://tbank.ru';
-            if (n.indexOf('озон') !== -1 || n.indexOf('ozon') !== -1) return 'https://ozon.ru';
-            if (n.indexOf('иви') !== -1 || n.indexOf('ivi') !== -1) return 'https://ivi.ru';
-            if (n.indexOf('окко') !== -1 || n.indexOf('okko') !== -1) return 'https://okko.tv';
-            if (n.indexOf('wink') !== -1 || n.indexOf('винк') !== -1) return 'https://wink.ru';
-            if (n.indexOf('мтс') !== -1 || n.indexOf('mts') !== -1) return 'https://mts.ru';
+            if (n.indexOf('яндекс') !== -1 || n.indexOf('yandex') !== -1 || n.indexOf('плюс') !== -1) return 'https://' + 'plus.yandex.ru' + '/my';
+            if (n.indexOf('кинопоиск') !== -1) return 'https://' + 'www.kinopoisk.ru' + '/myplus/';
+            if (n.indexOf('телеграм') !== -1 || n.indexOf('telegram') !== -1) return 'https://' + 't.me' + '/PremiumBot';
+            if (n.indexOf('вк') !== -1 || n.indexOf('vk') !== -1) return 'https://' + 'vk.com' + '/settings?act=payments';
+            if (n.indexOf('сбер') !== -1 || n.indexOf('прайм') !== -1) return 'https://' + 'https://sberbank.com' + '/sberprime';
+            if (n.indexOf('тинькофф') !== -1 || n.indexOf('т-банк') !== -1 || n.indexOf('pro') !== -1) return 'https://' + 'www.tbank.ru' + '/pro/';
+            if (n.indexOf('озон') !== -1 || n.indexOf('ozon') !== -1) return 'https://' + 'www.ozon.ru' + '/my/premium';
+            if (n.indexOf('иви') !== -1 || n.indexOf('ivi') !== -1) return 'https://' + 'www.ivi.ru' + '/profile/subscriptions';
+            if (n.indexOf('окко') !== -1 || n.indexOf('okko') !== -1) return 'https://' + 'okko.tv' + '/settings/subscriptions';
+            if (n.indexOf('wink') !== -1 || n.indexOf('винк') !== -1) return 'https://' + 'wink.ru' + '/profile/subscriptions';
+            if (n.indexOf('мтс') !== -1 || n.indexOf('mts') !== -1) return 'https://' + 'premium.mts.ru' + '/';
+            if (n.indexOf('старт') !== -1 || n.indexOf('start') !== -1) return 'https://' + 'start.ru' + '/settings';
+            if (n.indexOf('премьер') !== -1 || n.indexOf('premier') !== -1) return 'https://' + 'premier.one' + '/me/subscriptions';
+            if (n.indexOf('литрес') !== -1 || n.indexOf('litres') !== -1) return 'https://' + 'www.litres.ru' + '/pages/my_subscriptions/';
+            if (n.indexOf('авито') !== -1 || n.indexOf('avito') !== -1) return 'https://' + 'www.avito.ru' + '/profile/pro';
+            if (n.indexOf('spotify') !== -1 || n.indexOf('спотифай') !== -1) return 'https://' + 'https://spotify.com' + '/account/overview/';
+            if (n.indexOf('apple') !== -1 || n.indexOf('эпл') !== -1 || n.indexOf('icloud') !== -1) return 'https://' + 'https://apple.com' + '/account/subscriptions';
+            if (n.indexOf('google') !== -1 || n.indexOf('гугл') !== -1 || n.indexOf('youtube') !== -1 || n.indexOf('ютуб') !== -1) return 'https://' + 'https://google.com' + '/store/account/subscriptions';
             return 'https://' + 'ya.ru' + '/search/?text=' + encodeURIComponent('как отключить подписку ' + name);
         }
 
