@@ -1,9 +1,10 @@
 import asyncio
+import asyncio
 import os
 import re
 import secrets
 from datetime import datetime, timezone, timedelta
-import aiosqlite
+import libsql_client
 from aiohttp import web, ClientSession
 from aiogram import Bot, Dispatcher, types
 from aiogram.filters import CommandStart
@@ -12,9 +13,43 @@ from aiogram.types import WebAppInfo, InlineKeyboardMarkup, InlineKeyboardButton
 BOT_TOKEN = os.getenv("BOT_TOKEN")
 WEBAPP_URL = os.getenv("RENDER_EXTERNAL_URL", "https://example.com")
 PORT = int(os.getenv("PORT", 8080))
-DB_PATH = "subscriptions.db"
+TURSO_URL = os.getenv("TURSO_URL", "").replace("libsql://", "https://")
+TURSO_TOKEN = os.getenv("TURSO_TOKEN", "")
 BOT_USERNAME_CACHE = "antisub_app_bot"
 ADMIN_ID = 7212266417
+
+class TursoCursor:
+    def __init__(self, rs, cols):
+        self._rows = [dict(zip(cols, r)) if cols else tuple(r) for r in rs.rows]
+        self._raw = [tuple(r) for r in rs.rows]
+        self._idx = 0
+    async def fetchone(self):
+        return self._raw[0] if self._raw else None
+    async def fetchall(self):
+        return self._rows if isinstance(self._rows[0], dict) else self._raw if self._raw else []
+
+class TursoConn:
+    def __init__(self):
+        self.row_factory = None
+        self._client = libsql_client.create_client(url=TURSO_URL, auth_token=TURSO_TOKEN)
+    async def __aenter__(self):
+        return self
+    async def __aexit__(self, *args):
+        await self._client.close()
+    async def execute(self, sql, params=()):
+        rs = await self._client.execute(sql, list(params))
+        cols = rs.columns if self.row_factory else None
+        return TursoCursor(rs, cols)
+    async def commit(self):
+        pass
+
+class aiosqlite:
+    Row = True
+    @staticmethod
+    def connect(_):
+        return TursoConn()
+
+DB_PATH = "turso"
 
 bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher()
