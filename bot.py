@@ -25,8 +25,7 @@ HTML_PAGE = """<!DOCTYPE html>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>AntiSub</title>
-    <script src="https://telegram.org/js/telegram-web-app.js
-    "></script>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <style>
         :root {
             --bg: var(--tg-theme-bg-color, #ffffff);
@@ -50,7 +49,7 @@ HTML_PAGE = """<!DOCTYPE html>
         }
         .card-summary h2 { margin: 0; font-size: 30px; }
         .card-summary p { margin: 4px 0 0; opacity: 0.9; font-size: 13px; }
-        .forecast-row { display: flex; gap: 8px; margin-top: 12px; }
+                .forecast-row { display: flex; gap: 8px; margin-top: 12px; }
         .forecast-box { flex: 1; background: rgba(0,0,0,0.2); padding: 8px 10px; border-radius: 10px; font-size: 12px; }
         .forecast-box b { display: block; font-size: 14px; margin-top: 2px; }
         .share-btn {
@@ -117,8 +116,7 @@ HTML_PAGE = """<!DOCTYPE html>
             <span id="proStatus" class="rank-badge">Тариф FREE</span>
         </div>
     </div>
-    
-    <!-- ВКЛАДКА 1: ПОДПИСКИ -->
+
     <div id="screen-subs" class="screen active">
         <div class="card-summary">
             <p>Расходы на подписки в месяц</p>
@@ -163,9 +161,7 @@ HTML_PAGE = """<!DOCTYPE html>
         <h3 style="margin: 0 0 10px; font-size: 16px;">Мои активные подписки</h3>
         <div class="sub-list" id="subList"></div>
     </div>
-
-    <!-- ВКЛАДКА 2: АНАЛИЗ И ЛАЙФХАКИ -->
-    <div id="screen-hacks" class="screen">
+        <div id="screen-hacks" class="screen">
         <div id="hacksLocked" class="lock-overlay">
             <h3>🔒 Раздел закрыт</h3>
             <p style="font-size: 13px; color: var(--hint);">Пригласите всего <b>1 друга</b> по своей ссылке (или активируйте PRO), чтобы открыть умный анализ трат и секреты экономии до 50% на подписках.</p>
@@ -185,7 +181,6 @@ HTML_PAGE = """<!DOCTYPE html>
         </div>
     </div>
 
-    <!-- ВКЛАДКА 3: СЕМЬЯ -->
     <div id="screen-family" class="screen">
         <div id="familyLocked" class="lock-overlay">
             <h3>👨‍👩‍👧 Семейный бюджет закрыт</h3>
@@ -205,7 +200,6 @@ HTML_PAGE = """<!DOCTYPE html>
         </div>
     </div>
 
-    <!-- ВКЛАДКА 4: ДРУЗЬЯ И ЛИДЕРЫ -->
     <div id="screen-ref" class="screen">
         <div class="box">
             <h3 style="margin: 0; font-size: 16px;">🎁 Приглашай друзей — забирай бонусы</h3>
@@ -229,6 +223,7 @@ HTML_PAGE = """<!DOCTYPE html>
         <button class="tab-btn" id="tab-family" onclick="switchTab('family')">👨‍👩‍👧 Семья</button>
         <button class="tab-btn" id="tab-ref" onclick="switchTab('ref')">🎁 Друзья</button>
     </div>
+
     <script>
         var botUsername = "__BOT_USERNAME__";
         var userId = 123456789;
@@ -294,6 +289,7 @@ HTML_PAGE = """<!DOCTYPE html>
             var box = document.getElementById('smsBox');
             box.style.display = (box.style.display === 'none') ? 'flex' : 'none';
         }
+
         async function parseSms() {
             var txt = document.getElementById('smsText').value.trim();
             if (!txt) return;
@@ -308,14 +304,93 @@ HTML_PAGE = """<!DOCTYPE html>
             document.getElementById('smsBox').style.display = 'none';
             loadSubscriptions();
         }
+            <script>
+        var botUsername = "__BOT_USERNAME__";
+        var userId = 123456789;
+        var userName = "Пользователь";
+        var currentYearSum = 0;
 
-        function getManageUrl(name) {
+        try {
+            if (window.Telegram && window.Telegram.WebApp) {
+                window.Telegram.WebApp.expand();
+                if (window.Telegram.WebApp.initDataUnsafe && window.Telegram.WebApp.initDataUnsafe.user) {
+                    userId = window.Telegram.WebApp.initDataUnsafe.user.id;
+                    userName = window.Telegram.WebApp.initDataUnsafe.user.first_name || "Пользователь";
+                }
+            }
+        } catch (e) {}
+
+        var presets = [
+            { name: 'Яндекс Плюс', price: 399 },
+            { name: 'Telegram Premium', price: 299 },
+            { name: 'Кинопоиск', price: 399 },
+            { name: 'VK Музыка', price: 199 },
+            { name: 'СберПрайм', price: 299 },
+            { name: 'Т-Банк Pro', price: 299 },
+            { name: 'Ozon Premium', price: 199 },
+            { name: 'Иви', price: 399 },
+            { name: 'Okko', price: 399 },
+            { name: 'Wink', price: 299 },
+            { name: 'МТС Premium', price: 249 },
+            { name: 'START', price: 499 },
+            { name: 'PREMIER', price: 299 },
+            { name: 'Литрес', price: 399 },
+            { name: 'Авито', price: 500 },
+            { name: 'Spotify', price: 250 },
+            { name: 'iCloud+', price: 149 },
+            { name: 'YouTube Premium', price: 350 }
+        ];
+
+        function switchTab(tab) {
+            var screens = document.querySelectorAll('.screen');
+            var btns = document.querySelectorAll('.tab-btn');
+            for (var i = 0; i < screens.length; i++) screens[i].classList.remove('active');
+            for (var j = 0; j < btns.length; j++) btns[j].classList.remove('active');
+            document.getElementById('screen-' + tab).classList.add('active');
+            document.getElementById('tab-' + tab).classList.add('active');
+        }
+
+        function renderChips() {
+            var box = document.getElementById('quickChips');
+            var html = '';
+            for (var i = 0; i < presets.length; i++) {
+                html += '<button class="chip" onclick="fillPreset(' + i + ')">+ ' + presets[i].name + ' · ' + presets[i].price + ' ₽</button>';
+            }
+            box.innerHTML = html;
+        }
+
+        function fillPreset(idx) {
+            document.getElementById('name').value = presets[idx].name;
+            document.getElementById('price').value = presets[idx].price;
+            document.getElementById('day').focus();
+        }
+
+        function toggleSmsBox() {
+            var box = document.getElementById('smsBox');
+            box.style.display = (box.style.display === 'none') ? 'flex' : 'none';
+        }
+
+        async function parseSms() {
+            var txt = document.getElementById('smsText').value.trim();
+            if (!txt) return;
+            var res = await fetch('/api/parse_sms', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ user_id: userId, text: txt })
+            });
+            var data = await res.json();
+            alert('Найдено и добавлено подписок: ' + (data.added || 0));
+            document.getElementById('smsText').value = '';
+            document.getElementById('smsBox').style.display = 'none';
+            loadSubscriptions();
+        }
+                function getManageUrl(name) {
             var n = name.toLowerCase();
             if (n.indexOf('яндекс') !== -1 || n.indexOf('yandex') !== -1 || n.indexOf('плюс') !== -1) return 'https://' + 'plus.yandex.ru' + '/my';
             if (n.indexOf('кинопоиск') !== -1) return 'https://' + 'www.kinopoisk.ru' + '/myplus/';
             if (n.indexOf('телеграм') !== -1 || n.indexOf('telegram') !== -1) return 'https://' + 't.me' + '/PremiumBot';
             if (n.indexOf('вк') !== -1 || n.indexOf('vk') !== -1) return 'https://' + 'vk.com' + '/settings?act=payments';
-            if (n.indexOf('сбер') !== -1 || n.indexOf('прайм') !== -1) return 'https://' + 'sberbank.com' + '/sberprime';
+            if (n.indexOf('сбер') !== -1 || n.indexOf('прайм') !== -1) return 'https://' + 'https://sberbank.com' + '/sberprime';
             if (n.indexOf('тинькофф') !== -1 || n.indexOf('т-банк') !== -1 || n.indexOf('pro') !== -1) return 'https://' + 'www.tbank.ru' + '/pro/';
             if (n.indexOf('озон') !== -1 || n.indexOf('ozon') !== -1) return 'https://' + 'www.ozon.ru' + '/my/premium';
             if (n.indexOf('иви') !== -1 || n.indexOf('ivi') !== -1) return 'https://' + 'www.ivi.ru' + '/profile/subscriptions';
@@ -326,9 +401,9 @@ HTML_PAGE = """<!DOCTYPE html>
             if (n.indexOf('премьер') !== -1 || n.indexOf('premier') !== -1) return 'https://' + 'premier.one' + '/me/subscriptions';
             if (n.indexOf('литрес') !== -1 || n.indexOf('litres') !== -1) return 'https://' + 'www.litres.ru' + '/pages/my_subscriptions/';
             if (n.indexOf('авито') !== -1 || n.indexOf('avito') !== -1) return 'https://' + 'www.avito.ru' + '/profile/pro';
-            if (n.indexOf('spotify') !== -1 || n.indexOf('спотифай') !== -1) return 'https://' + 'spotify.com' + '/account/overview/';
-            if (n.indexOf('apple') !== -1 || n.indexOf('эпл') !== -1 || n.indexOf('icloud') !== -1) return 'https://' + 'apple.com' + '/account/subscriptions';
-            if (n.indexOf('google') !== -1 || n.indexOf('гугл') !== -1 || n.indexOf('youtube') !== -1 || n.indexOf('ютуб') !== -1) return 'https://' + 'google.com' + '/store/account/subscriptions';
+            if (n.indexOf('spotify') !== -1 || n.indexOf('спотифай') !== -1) return 'https://' + 'https://spotify.com' + '/account/overview/';
+            if (n.indexOf('apple') !== -1 || n.indexOf('эпл') !== -1 || n.indexOf('icloud') !== -1) return 'https://' + 'https://apple.com' + '/account/subscriptions';
+            if (n.indexOf('google') !== -1 || n.indexOf('гугл') !== -1 || n.indexOf('youtube') !== -1 || n.indexOf('ютуб') !== -1) return 'https://' + 'https://google.com' + '/store/account/subscriptions';
             return 'https://' + 'ya.ru' + '/search/?text=' + encodeURIComponent('как отключить подписку ' + name);
         }
 
@@ -358,7 +433,18 @@ HTML_PAGE = """<!DOCTYPE html>
             if (window.Telegram && window.Telegram.WebApp) window.Telegram.WebApp.openTelegramLink(shareUrl);
             else window.open(shareUrl, '_blank');
         }
-               async function joinFamily() {
+
+        function toggleTheme() {
+            if (document.body.classList.contains('gold-theme')) {
+                document.body.classList.remove('gold-theme');
+                localStorage.setItem('antisub_theme', 'light');
+            } else {
+                document.body.classList.add('gold-theme');
+                localStorage.setItem('antisub_theme', 'gold');
+            }
+        }
+
+        async function joinFamily() {
             var code = document.getElementById('joinCodeInput').value.trim().toUpperCase();
             if (!code) return;
             var res = await fetch('/api/join_family', {
@@ -374,8 +460,7 @@ HTML_PAGE = """<!DOCTYPE html>
                 alert('Код не найден. Проверьте правильность ввода.');
             }
         }
-
-        async function loadSubscriptions() {
+                async function loadSubscriptions() {
             try {
                 var res = await fetch('/api/subs?user_id=' + userId + '&name=' + encodeURIComponent(userName));
                 var data = await res.json();
@@ -436,9 +521,7 @@ HTML_PAGE = """<!DOCTYPE html>
                 if (refs >= 3 || isPro) {
                     document.getElementById('themeToggleBtn').style.display = 'inline-block';
                     var savedTheme = localStorage.getItem('antisub_theme');
-                    if (savedTheme !== 'light') {
-                        document.body.classList.add('gold-theme');
-                    }
+                    if (savedTheme !== 'light') document.body.classList.add('gold-theme');
                 }
                 if (refs >= 1 || isPro) {
                     document.getElementById('hacksLocked').style.display = 'none';
@@ -491,16 +574,7 @@ HTML_PAGE = """<!DOCTYPE html>
                 alert('Ошибка при сохранении: ' + err.message);
             }
         }
-        function toggleTheme() {
-            if (document.body.classList.contains('gold-theme')) {
-                document.body.classList.remove('gold-theme');
-                localStorage.setItem('antisub_theme', 'light');
-            } else {
-                document.body.classList.add('gold-theme');
-                localStorage.setItem('antisub_theme', 'gold');
-            }
-        }
-        
+
         async function deleteSubscription(id, price) {
             var countAsSaved = confirm('Вы отключили эту подписку? Добавить ' + (price * 12) + ' ₽/год в копилку экономии?');
             await fetch('/api/subs/' + id + '?user_id=' + userId + '&saved=' + (countAsSaved ? price : 0), { method: 'DELETE' });
@@ -511,7 +585,8 @@ HTML_PAGE = """<!DOCTYPE html>
         loadSubscriptions();
     </script>
 </body>
-</htm1>"""
+</html>"""
+
 async def init_db():
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute("CREATE TABLE IF NOT EXISTS subscriptions (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, name TEXT NOT NULL, price REAL NOT NULL, billing_day INTEGER NOT NULL, is_trial INTEGER DEFAULT 0)")
@@ -523,16 +598,12 @@ async def ensure_user(db, user_id: int, first_name: str = "Пользовате�
     row = await cursor.fetchone()
     if not row:
         code = secrets.token_hex(3).upper()
-        await db.execute(
-            "INSERT INTO users (user_id, first_name, ref_count, family_code, family_group, saved_month) VALUES (?, ?, 0, ?, ?, 0)",
-            (user_id, first_name, code, code)
-        )
+        await db.execute("INSERT INTO users (user_id, first_name, ref_count, family_code, family_group, saved_month) VALUES (?, ?, 0, ?, ?, 0)", (user_id, first_name, code, code))
         await db.commit()
     elif first_name and first_name != "Пользователь":
         await db.execute("UPDATE users SET first_name = ? WHERE user_id = ?", (first_name, user_id))
         await db.commit()
-
-@dp.message(CommandStart())
+        @dp.message(CommandStart())
 async def cmd_start(message: types.Message):
     user_id = message.from_user.id
     first_name = message.from_user.first_name or "Пользователь"
@@ -581,7 +652,8 @@ async def cmd_start(message: types.Message):
         "• помогу навести порядок в регулярных платежах\n\n"
         "Жми кнопку ниже и проверь свои подписки за 30 секунд 👇",
         reply_markup=kb
-                            )
+    )
+
 async def index_handler(request):
     page = HTML_PAGE.replace("__BOT_USERNAME__", BOT_USERNAME_CACHE)
     return web.Response(text=page, content_type="text/html")
@@ -654,8 +726,8 @@ async def add_sub(request):
         except Exception:
             pass
     return web.json_response({"status": "ok"})
-    
-    async def parse_sms_api(request):
+
+async def parse_sms_api(request):
     data = await request.json()
     user_id = int(data["user_id"])
     text = data.get("text", "").lower()
@@ -674,7 +746,6 @@ async def add_sub(request):
     ]
     added = 0
     today_day = datetime.now(timezone(timedelta(hours=3))).day
-    
     async with aiosqlite.connect(DB_PATH) as db:
         await ensure_user(db, user_id)
         for key, title, def_price in known:
@@ -684,10 +755,21 @@ async def add_sub(request):
                 await db.execute("INSERT INTO subscriptions (user_id, name, price, billing_day, is_trial) VALUES (?, ?, ?, ?, 0)", (user_id, title, price, today_day))
                 added += 1
         await db.commit()
-        return web.json_response({"status": "ok", "added": added})
+    return web.json_response({"status": "ok", "added": added})
 
-async def join_family_api(request): data = await request.json(); db = await aiosqlite.connect(DB_PATH); cur = await db.execute("SELECT family_group FROM users WHERE family_code = ?", (data.get("code", "").strip().upper(),)); row = await cur.fetchone(); res = web.json_response({"status": "not_found"}, status=404) if not row else (await db.execute("UPDATE users SET family_group = ? WHERE user_id = ?", (row[0], int(data["user_id"]))), await db.commit(), web.json_response({"status": "ok"}))[-1]; await db.close(); return res
-    
+async def join_family_api(request):
+    data = await request.json()
+    user_id = int(data["user_id"])
+    code = data.get("code", "").strip().upper()
+    async with aiosqlite.connect(DB_PATH) as db:
+        cur = await db.execute("SELECT family_group FROM users WHERE family_code = ?", (code,))
+        row = await cur.fetchone()
+        if not row:
+            return web.json_response({"status": "not_found"}, status=404)
+        await db.execute("UPDATE users SET family_group = ? WHERE user_id = ?", (row[0], user_id))
+        await db.commit()
+    return web.json_response({"status": "ok"})
+
 async def delete_sub(request):
     sub_id = int(request.match_info.get("id"))
     user_id = int(request.query.get("user_id", 0))
@@ -698,7 +780,8 @@ async def delete_sub(request):
             await db.execute("UPDATE users SET saved_month = saved_month + ? WHERE user_id = ?", (saved_add, user_id))
         await db.commit()
     return web.json_response({"status": "ok"})
-    async def keep_alive():
+
+async def keep_alive():
     last_notified_date = None
     while True:
         await asyncio.sleep(60)
