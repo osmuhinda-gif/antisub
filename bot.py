@@ -511,8 +511,7 @@ HTML_PAGE = """<!DOCTYPE html>
         loadSubscriptions();
     </script>
 </body>
-</html>"""
-
+</htm1>"""
 async def init_db():
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute("CREATE TABLE IF NOT EXISTS subscriptions (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, name TEXT NOT NULL, price REAL NOT NULL, billing_day INTEGER NOT NULL, is_trial INTEGER DEFAULT 0)")
@@ -522,7 +521,7 @@ async def init_db():
 async def ensure_user(db, user_id: int, first_name: str = "Пользователь"):
     cursor = await db.execute("SELECT user_id, family_code, family_group FROM users WHERE user_id = ?", (user_id,))
     row = await cursor.fetchone()
-    if candidate != user_id:
+    if not row:
         code = secrets.token_hex(3).upper()
         await db.execute(
             "INSERT INTO users (user_id, first_name, ref_count, family_code, family_group, saved_month) VALUES (?, ?, 0, ?, ?, 0)",
@@ -582,49 +581,11 @@ async def cmd_start(message: types.Message):
         "• помогу навести порядок в регулярных платежах\n\n"
         "Жми кнопку ниже и проверь свои подписки за 30 секунд 👇",
         reply_markup=kb
-    )
-    
-
-    async with aiosqlite.connect(DB_PATH) as db:
-        cursor = await db.execute("SELECT user_id FROM users WHERE user_id = ?", (user_id,))
-        exists = await cursor.fetchone()
-        await ensure_user(db, user_id, first_name)
-        if ref_id:
-            await db.execute("UPDATE users SET referrer_id = ? WHERE user_id = ?", (ref_id, user_id))
-            await db.execute("UPDATE users SET ref_count = ref_count + 1 WHERE user_id = ?", (ref_id,))
-            r_cur = await db.execute("SELECT ref_count, pro_until FROM users WHERE user_id = ?", (ref_id,))
-            r_row = await r_cur.fetchone()
-            if r_row:
-                new_count = r_row[0]
-                bonus_msg = ""
-                if new_count % 5 == 0:
-                    base_dt = datetime.fromisoformat(r_row[1]) if (r_row[1] and datetime.fromisoformat(r_row[1]) > datetime.now()) else datetime.now()
-                    new_pro = (base_dt + timedelta(days=5)).isoformat()
-                    await db.execute("UPDATE users SET pro_until = ? WHERE user_id = ?", (new_pro, ref_id))
-                    bonus_msg = "\n👑 Начислен бонус: **+5 дней статуса PRO**!"
-                try:
-                    await bot.send_message(ref_id, f"🎉 По твоей ссылке присоединился друг! Всего приглашено: **{new_count}**.{bonus_msg}", parse_mode="Markdown")
-                except Exception:
-                    pass
-        await db.commit()
-
-    kb = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="💳 Мои подписки", web_app=WebAppInfo(url=WEBAPP_URL))]
-    ])
-    await message.answer(
-        f"Привет, {first_name}! 👋\n\n"
-        "Знаешь, сколько денег тихо утекает с карты на забытые подписки и пробные периоды за год? Обычно от 15 000 до 40 000 ₽ 💸\n\n"
-        "Я помогу взять все автосписания под жесткий контроль:\n"
-        "• покажу реальную сумму трат в месяц и год\n"
-        "• напомню отключить пробный период до списания\n"
-        "• помогу навести порядок в регулярных платежах\n\n"
-        "Жми кнопку ниже и проверь свои подписки за 30 секунд 👇",
-        reply_markup=kb
-    )
-
+                            )
 async def index_handler(request):
     page = HTML_PAGE.replace("__BOT_USERNAME__", BOT_USERNAME_CACHE)
     return web.Response(text=page, content_type="text/html")
+
 async def get_subs(request):
     try:
         user_id = int(request.query.get("user_id", 0))
@@ -650,8 +611,7 @@ async def get_subs(request):
             now_dt = datetime.now()
             pro_days_left = 0
             is_pro = False
-            admin_id = globals().get("ADMIN_ID", 0)
-            if user_id == admin_id:
+            if user_id == ADMIN_ID:
                 is_pro = True
                 pro_days_left = -1
             elif u_row["pro_until"]:
@@ -671,7 +631,7 @@ async def get_subs(request):
             })
     except Exception as e:
         return web.json_response({"error": str(e)}, status=500)
-        
+
 async def add_sub(request):
     data = await request.json()
     user_id = int(data["user_id"])
@@ -694,8 +654,7 @@ async def add_sub(request):
         except Exception:
             pass
     return web.json_response({"status": "ok"})
-
-async def parse_sms_api(request):
+    async def parse_sms_api(request):
     data = await request.json()
     user_id = int(data["user_id"])
     text = data.get("text", "").lower()
@@ -724,7 +683,7 @@ async def parse_sms_api(request):
                 added += 1
         await db.commit()
     return web.json_response({"status": "ok", "added": added})
-    
+
 async def join_family_api(request):
     data = await request.json()
     user_id = int(data["user_id"])
@@ -795,4 +754,3 @@ async def main():
 
 if __name__ == "__main__":
     asyncio.run(main())
-                                         
