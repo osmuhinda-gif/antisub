@@ -396,36 +396,38 @@ async def keep_alive():
         if msk_now.hour == 10 and last_notified_date != today_str:
             last_notified_date = today_str
             tomorrow_day = (msk_now + timedelta(days=1)).day
-            async with aiosqlite.connect(DB_PATH) as db:
+                        async with aiosqlite.connect(DB_PATH) as db:
                 db.row_factory = aiosqlite.Row
-    cursor = await db.execute("SELECT * FROM subscriptions WHERE billing_day = ?", (tomorrow_day,))
-rows = await cursor.fetchall()
-for row in rows:
-prefix = "⚠️ ЗАВТРА ЗАКАНЧИВАЕТСЯ ПРОБНЫЙ ПЕРИОД!" if row["is_trial"] else "🔔 Напоминание о списании"
-try:
-await bot.send_message(
-row["user_id"],
-f"{prefix}\n\nЗавтра ({tomorrow_day}-го числа) спишется {row['price']} ₽ за {row['name']}.",
-parse_mode="Markdown"
-)
-except Exception:
-pass
+                cursor = await db.execute("SELECT * FROM subscriptions WHERE billing_day = ?", (tomorrow_day,))
+                rows = await cursor.fetchall()
+                for row in rows:
+                    prefix = "⚠️ ЗАВТРА ЗАКАНЧИВАЕТСЯ ПРОБНЫЙ ПЕРИОД!" if row["is_trial"] else "🔔 Напоминание о списании"
+                    try:
+                        await bot.send_message(
+                            row["user_id"],
+                            f"{prefix}\n\nЗавтра ({tomorrow_day}-го числа) спишется {row['price']} ₽ за **{row['name']}**.",
+                            parse_mode="Markdown"
+                        )
+                    except Exception:
+                        pass
+
 async def main():
-global BOT_USERNAME_CACHE
-await init_db()
-me = await bot.get_me()
-if me and me.username:
-BOT_USERNAME_CACHE = me.username
-app = web.Application()
-app.router.add_get("/", index_handler)
-app.router.add_get("/api/subs", get_subs)
-app.router.add_post("/api/subs", add_sub)
-app.router.add_delete("/api/subs/{id}", delete_sub)
-runner = web.AppRunner(app)
-await runner.setup()
-site = web.TCPSite(runner, "0.0.0.0", PORT)
-await site.start()
-asyncio.create_task(keep_alive())
-await dp.start_polling(bot)
-if name == "main":
+    global BOT_USERNAME_CACHE
+    await init_db()
+    me = await bot.get_me()
+    if me and me.username:
+        BOT_USERNAME_CACHE = me.username
+    app = web.Application()
+    app.router.add_get("/", index_handler)
+    app.router.add_get("/api/subs", get_subs)
+    app.router.add_post("/api/subs", add_sub)
+    app.router.add_delete("/api/subs/{id}", delete_sub)
+    runner = web.AppRunner(app)
+    await runner.setup()
+    site = web.TCPSite(runner, "0.0.0.0", PORT)
+    await site.start()
+    asyncio.create_task(keep_alive())
+    await dp.start_polling(bot)
+
+if __name__ == "__main__":
     asyncio.run(main())
