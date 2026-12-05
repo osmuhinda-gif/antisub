@@ -686,16 +686,8 @@ async def add_sub(request):
         await db.commit()
         return web.json_response({"status": "ok", "added": added})
 
-async def join_family_api(request):
-    data = await request.json()
-    async with aiosqlite.connect(DB_PATH) as db:
-        cur = await db.execute("SELECT family_group FROM users WHERE family_code = ?", (data.get("code", "").strip().upper(),))
-        row = await cur.fetchone()
-        if not row: return web.json_response({"status": "not_found"}, status=404)
-        await db.execute("UPDATE users SET family_group = ? WHERE user_id = ?", (row[0], int(data["user_id"])))
-        await db.commit()
-    return web.json_response({"status": "ok"})
-
+async def join_family_api(request): data = await request.json(); db = await aiosqlite.connect(DB_PATH); cur = await db.execute("SELECT family_group FROM users WHERE family_code = ?", (data.get("code", "").strip().upper(),)); row = await cur.fetchone(); res = web.json_response({"status": "not_found"}, status=404) if not row else (await db.execute("UPDATE users SET family_group = ? WHERE user_id = ?", (row[0], int(data["user_id"]))), await db.commit(), web.json_response({"status": "ok"}))[-1]; await db.close(); return res
+    
 async def delete_sub(request):
     sub_id = int(request.match_info.get("id"))
     user_id = int(request.query.get("user_id", 0))
