@@ -76,6 +76,7 @@ HTML_PAGE = """<!DOCTYPE html>
     </style>
 </head>
 <body>
+    <div class="sub-list" id="subList"></div>
     <script>
         var userId = 123456789;
         try {
