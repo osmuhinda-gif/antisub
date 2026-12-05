@@ -411,3 +411,20 @@ async def keep_alive():
                     except Exception:
                         pass
                         
+async def main():
+    await init_db()
+    app = web.Application()
+    app.router.add_get("/", index_handler)
+    app.router.add_get("/api/subs", get_subs)
+    app.router.add_post("/api/subs", add_sub)
+    app.router.add_delete("/api/subs/{id}", delete_sub)
+    runner = web.AppRunner(app)
+    await runner.setup()
+    site = web.TCPSite(runner, "0.0.0.0", PORT)
+    await site.start()
+    asyncio.create_task(keep_alive())
+    await dp.start_polling(bot)
+
+if __name__ == "__main__":
+    asyncio.run(main())
+    
