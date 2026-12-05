@@ -574,6 +574,133 @@ async def cmd_start(message: types.Message):
         "Жми кнопку ниже и проверь свои подписки за 30 секунд 👇",
         reply_markup=kb
     )
+@dp.message(CommandStart(deep_link=False), lambda m: False)
+async def _dummy():
+    pass
+
+@dp.message(lambda m: m.text == "/admin" and m.from_user.id == ADMIN_ID)
+async def admin_panel(message: types.Message):
+    async with aiosqlite.connect(DB_PATH) as db:
+        u_cur = await db.execute("SELECT COUNT(*), SUM(ref_count), SUM(saved_month) FROM users")
+        u_row = await u_cur.fetchone()
+        total_users = u_row[0] or 0
+        total_refs = u_row[1] or 0
+        total_saved_year = (u_row[2] or 0) * 12
+
+        s_cur = await db.execute("SELECT COUNT(*), SUM(price) FROM subscriptions")
+        s_row = await s_cur.fetchone()
+        total_subs = s_row[0] or 0
+        total_subs_year = (s_row[1] or 0) * 12
+
+        now_iso = datetime.now().isoformat()
+        p_cur = await db.execute("SELECT COUNT(*) FROM users WHERE pro_until > ?", (now_iso,))
+        pro_users = (await p_cur.fetchone())[0] or 0
+
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="🔄 Обновить статистику", callback_data="admin_refresh")],
+        [InlineKeyboardButton(text="🗑 Сбросить базу данных", callback_data="admin_reset_ask")]
+    ])
+    await message.answer(
+        "👑 **Админ-панель AntiSub**\n\n"
+        f"👥 Всего пользователей: **{total_users}**\n"
+        f"🤝 Пришли по рефералке: **{total_refs}**\n"
+        f"👑 Активных PRO: **{pro_users}**\n"
+        f"💳 Добавлено подписок: **{total_subs}** (на {total_subs_year:,.0f} ₽/год)\n"
+        f"💰 Сэкономлено людьми: **{total_saved_year:,.0f} ₽/год**\n\n"
+        "**Команды управления:**\n"
+        "• `/send Текст` — рассылка всем\n"
+        "• `/givepro ID дни` — выдать PRO (напр. `/givepro 123456 30`)",
+        parse_mode="Markdown",
+        reply_markup=kb
+    )
+
+@dp.callback_query(lambda c: c.data in ["admin_refresh", "admin_reset_ask", "admin_reset_confirm"] and c.from_user.id == ADMIN_ID)
+async def admin_callbacks(call: types.CallbackQuery):
+    if call.data == "admin_reset_ask":
+        kb = InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="⚠️ ДА, УДАЛИТЬ ВСЮ БАЗУ", callback_data="admin_reset_confirm")],
+            [InlineKeyboardButton(text="❌ Отмена", callback_data="admin_refresh")]
+        ])
+        await call.message.edit_text("🚨 **Вы уверены?** Это безвозвратно удалит всех пользователей, подписки, рефералов и PRO-статусы!", parse_mode="Markdown", reply_markup=kb)
+        await call.answer()
+        return
+
+    if call.data == "admin_reset_confirm":
+        async with aiosqlite.connect(DB_PATH) as db:
+            await db.execute("DELETE FROM subscriptions")
+            await db.execute("DELETE FROM users")
+            await db.commit()
+        await call.answer("База данных полностью очищена!", show_alert=True)
+
+    async with aiosqlite.connect(DB_PATH) as db:
+        u_cur = await db.execute("SELECT COUNT(*), SUM(ref_count), SUM(saved_month) FROM users")
+        u_row = await u_cur.fetchone()
+        s_cur = await db.execute("SELECT COUNT(*), SUM(price) FROM subscriptions")
+        s_row = await s_cur.fetchone()
+        p_cur = await db.execute("SELECT COUNT(*) FROM users WHERE pro_until > ?", (datetime.now().isoformat(),))
+        pro_users = (await p_cur.fetchone())[0] or 0
+
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="🔄 Обновить статистику", callback_data="admin_refresh")],
+        [InlineKeyboardButton(text="🗑 Сбросить базу данных", callback_data="admin_reset_ask")]
+    ])
+    await call.message.edit_text(
+        "👑 **Админ-панель AntiSub**\n\n"
+        f"👥 Всего пользователей: **{u_row[0] or 0}**\n"
+        f"🤝 Пришли по рефералке: **{u_row[1] or 0}**\n"
+        f"👑 Активных PRO: **{pro_users}**\n"
+        f"💳 Добавлено подписок: **{s_row[0] or 0}** (на {(s_row[1] or 0) * 12:,.0f} ₽/год)\n"
+        f"💰 Сэкономлено людьми: **{(u_row[2] or 0) * 12:,.0f} ₽/год**\n\n"
+        "**Команды управления:**\n"
+        "• `/send Текст` — рассылка всем\n"
+        "• `/givepro ID дни` — выдать PRO (напр. `/givepro 123456 30`)",
+        parse_mode="Markdown",
+        reply_markup=kb
+    )
+    await call.answer("Обновлено")
+
+@dp.message(lambda m: m.text and m.text.startswith("/givepro ") and m.from_user.id == ADMIN_ID)
+async def admin_give_pro(message: types.Message):
+    parts = message.text.split()
+    if len(parts) != 3:
+        await message.answer("Формат: `/givepro ID_пользователя дни`", parse_mode="Markdown")
+        return
+    try:
+        target_id = int(parts[1])
+        days = int(parts[2])
+        new_until = (datetime.now() + timedelta(days=days)).isoformat()
+        async with aiosqlite.connect(DB_PATH) as db:
+            await ensure_user(db, target_id)
+            await db.execute("UPDATE users SET pro_until = ? WHERE user_id = ?", (new_until, target_id))
+            await db.commit()
+        await message.answer(f"✅ Пользователю `{target_id}` выдан статус **PRO на {days} дн.**", parse_mode="Markdown")
+        try:
+            await bot.send_message(target_id, f"👑 Вам активирован статус **PRO на {days} дн.**! Обновите приложение, чтобы открыть все функции.", parse_mode="Markdown")
+        except Exception:
+            pass
+    except Exception as e:
+        await message.answer(f"Ошибка: {e}")
+
+@dp.message(lambda m: m.text and m.text.startswith("/send ") and m.from_user.id == ADMIN_ID)
+async def admin_broadcast(message: types.Message):
+    text = message.text[6:].strip()
+    if not text:
+        return
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="💳 Открыть мои подписки", web_app=WebAppInfo(url=WEBAPP_URL))]
+    ])
+    async with aiosqlite.connect(DB_PATH) as db:
+        cur = await db.execute("SELECT user_id FROM users")
+        users = await cur.fetchall()
+    sent, failed = 0, 0
+    for (uid,) in users:
+        try:
+            await bot.send_message(uid, text, reply_markup=kb)
+            sent += 1
+            await asyncio.sleep(0.05)
+        except Exception:
+            failed += 1
+    await message.answer(f"📢 **Рассылка завершена**\n✅ Доставлено: {sent}\n❌ Не доставлено: {failed}", parse_mode="Markdown")
 
 async def index_handler(request):
     page = HTML_PAGE.replace("__BOT_USERNAME__", BOT_USERNAME_CACHE)
