@@ -14,6 +14,7 @@ WEBAPP_URL = os.getenv("RENDER_EXTERNAL_URL", "https://example.com")
 PORT = int(os.getenv("PORT", 8080))
 DB_PATH = "subscriptions.db"
 BOT_USERNAME_CACHE = "antisub_app_bot"
+ADMIN_ID = 7212266417
 
 bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher()
@@ -111,9 +112,12 @@ HTML_PAGE = """<!DOCTYPE html>
 <body>
     <div class="top-header">
         <span id="userRank" class="rank-badge">🌱 Новичок</span>
-        <span id="proStatus" class="rank-badge">Тариф FREE</span>
+        <div style="display: flex; gap: 6px; align-items: center;">
+            <button id="themeToggleBtn" onclick="toggleTheme()" style="display: none; background: var(--secondary-bg); color: var(--text); border: 1px solid rgba(128,128,128,0.2); padding: 4px 9px; border-radius: 20px; font-size: 12px; font-weight: 600; cursor: pointer;">🎨 Тема</button>
+            <span id="proStatus" class="rank-badge">Тариф FREE</span>
+        </div>
     </div>
-
+    
     <!-- ВКЛАДКА 1: ПОДПИСКИ -->
     <div id="screen-subs" class="screen active">
         <div class="card-summary">
@@ -418,7 +422,8 @@ HTML_PAGE = """<!DOCTYPE html>
 
                 if (isPro) {
                     document.getElementById('proStatus').className = 'pro-pill';
-                    document.getElementById('proStatus').innerText = '👑 PRO АКТИВЕН';
+                    var daysText = (data.pro_days_left === -1) ? 'НАВСЕГДА' : ('ост. ' + data.pro_days_left + ' дн.');
+                    document.getElementById('proStatus').innerText = '👑 PRO (' + daysText + ')';
                 } else {
                     document.getElementById('proStatus').className = 'rank-badge';
                     document.getElementById('proStatus').innerText = 'Тариф FREE';
@@ -428,7 +433,13 @@ HTML_PAGE = """<!DOCTYPE html>
                 else if (refs >= 1) document.getElementById('userRank').innerText = '🛡 Спасатель бюджета';
                 else document.getElementById('userRank').innerText = '🌱 Новичок';
 
-                if (refs >= 3 || isPro) document.body.classList.add('gold-theme');
+                if (refs >= 3 || isPro) {
+                    document.getElementById('themeToggleBtn').style.display = 'inline-block';
+                    var savedTheme = localStorage.getItem('antisub_theme');
+                    if (savedTheme !== 'light') {
+                        document.body.classList.add('gold-theme');
+                    }
+                }
                 if (refs >= 1 || isPro) {
                     document.getElementById('hacksLocked').style.display = 'none';
                     document.getElementById('hacksContent').style.display = 'block';
@@ -480,7 +491,16 @@ HTML_PAGE = """<!DOCTYPE html>
                 alert('Ошибка при сохранении: ' + err.message);
             }
         }
-
+        function toggleTheme() {
+            if (document.body.classList.contains('gold-theme')) {
+                document.body.classList.remove('gold-theme');
+                localStorage.setItem('antisub_theme', 'light');
+            } else {
+                document.body.classList.add('gold-theme');
+                localStorage.setItem('antisub_theme', 'gold');
+            }
+        }
+        
         async function deleteSubscription(id, price) {
             var countAsSaved = confirm('Вы отключили эту подписку? Добавить ' + (price * 12) + ' ₽/год в копилку экономии?');
             await fetch('/api/subs/' + id + '?user_id=' + userId + '&saved=' + (countAsSaved ? price : 0), { method: 'DELETE' });
@@ -502,7 +522,7 @@ async def init_db():
 async def ensure_user(db, user_id: int, first_name: str = "Пользователь"):
     cursor = await db.execute("SELECT user_id, family_code, family_group FROM users WHERE user_id = ?", (user_id,))
     row = await cursor.fetchone()
-    if not row:
+    if candidate != user_id:
         code = secrets.token_hex(3).upper()
         await db.execute(
             "INSERT INTO users (user_id, first_name, ref_count, family_code, family_group, saved_month) VALUES (?, ?, 0, ?, ?, 0)",
@@ -522,7 +542,7 @@ async def cmd_start(message: types.Message):
     if len(args) > 1 and args[1].startswith("ref_"):
         try:
             candidate = int(args[1].replace("ref_", ""))
-            if True:
+            if not exists and ref_id:
                 ref_id = candidate
         except ValueError:
             pass
@@ -589,15 +609,28 @@ async def get_subs(request):
         l_cur = await db.execute("SELECT first_name, saved_month FROM users WHERE saved_month > 0 ORDER BY saved_month DESC LIMIT 10")
         leaders = [{"name": r["first_name"] or "Аноним", "saved": r["saved_month"] * 12} for r in await l_cur.fetchall()]
 
-        is_pro = bool(u_row["pro_until"] and datetime.fromisoformat(u_row["pro_until"]) > datetime.now())
+        now_dt = datetime.now()
+        pro_days_left = 0
+        is_pro = False
+        if user_id == ADMIN_ID:
+            is_pro = True
+            pro_days_left = -1
+        elif u_row["pro_until"]:
+            until_dt = datetime.fromisoformat(u_row["pro_until"])
+            if until_dt > now_dt:
+                is_pro = True
+                pro_days_left = max(1, (until_dt - now_dt).days + 1)
+
         return web.json_response({
             "subscriptions": subs,
             "saved_year": (u_row["saved_month"] or 0) * 12,
             "referrals": u_row["ref_count"] or 0,
             "is_pro": is_pro,
+            "pro_days_left": pro_days_left,
             "family_code": u_row["family_code"],
             "leaders": leaders
         })
+        
 
 async def add_sub(request):
     data = await request.json()
