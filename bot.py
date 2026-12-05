@@ -688,7 +688,7 @@ async def admin_broadcast(message: types.Message):
         except Exception:
             failed += 1
     await message.answer(f"📢 **Рассылка завершена**\n✅ Доставлено: {sent}\n❌ Не доставлено: {failed}", parse_mode="Markdown")
-                    async def index_handler(request):
+async def index_handler(request):
     page = HTML_PAGE.replace("__BOT_USERNAME__", BOT_USERNAME_CACHE)
     return web.Response(text=page, content_type="text/html")
 
