@@ -76,7 +76,29 @@ HTML_PAGE = """<!DOCTYPE html>
     </style>
 </head>
 <body>
+    <div class="card-summary">
+        <p>Расходы на подписки в месяц</p>
+        <h2 id="totalMonth">0 ₽</h2>
+        <p id="totalYear">В год: 0 ₽</p>
+    </div>
+    <div class="form-box">
+        <input type="text" id="name" placeholder="Название (например: Яндекс Плюс)">
+        <div class="row">
+            <input type="number" id="price" placeholder="Цена (₽)">
+            <div style="width: 100%;">
+                <input type="number" id="day" min="1" max="31" placeholder="День списания">
+                <div style="font-size: 11px; color: var(--hint); margin-top: 4px; padding-left: 4px;">число месяца (1–31)</div>
+            </div>
+        </div>
+        <label class="checkbox-row">
+            <input type="checkbox" id="isTrial">
+            Это пробный период (напомнить жестче!)
+        </label>
+        <button class="primary" onclick="addSubscription()">+ Добавить подписку</button>
+    </div>
+    <h3 style="margin: 0 0 12px; font-size: 17px;">Мои активные подписки</h3>
     <div class="sub-list" id="subList"></div>
+
     <script>
         var userId = 123456789;
         try {
@@ -182,7 +204,6 @@ HTML_PAGE = """<!DOCTYPE html>
 
         loadSubscriptions();
     </script>
-    
 </body>
 </html>"""
 
