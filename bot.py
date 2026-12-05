@@ -646,74 +646,80 @@ async def parse_sms_api(request):
         for key, title, def_price in known:
             if key in text:
                 m = re.search(rf"{key}[^\d]{{0,25}}(\d{{2,5}})", text)
-                price = float(m.group(1)) if m else float(def_price)
-    await db.execute("INSERT INTO subscriptions (user_id, name, price, billing_day, is_trial) VALUES (?, ?, ?, ?, 0)", (user_id, title, price, today_day))
-added += 1
-await db.commit()
-return web.json_response({"status": "ok", "added": added})
+                                price = float(m.group(1)) if m else float(def_price)
+                await db.execute("INSERT INTO subscriptions (user_id, name, price, billing_day, is_trial) VALUES (?, ?, ?, ?, 0)", (user_id, title, price, today_day))
+                added += 1
+        await db.commit()
+    return web.json_response({"status": "ok", "added": added})
+
 async def join_family_api(request):
-data = await request.json()
-user_id = int(data["user_id"])
-code = data.get("code", "").strip().upper()
-async with aiosqlite.connect(DB_PATH) as db:
-cur = await db.execute("SELECT family_group FROM users WHERE family_code = ?", (code,))
-row = await cur.fetchone()
-if not row:
-return web.json_response({"status": "not_found"}, status=404)
-await db.execute("UPDATE users SET family_group = ? WHERE user_id = ?", (row[0], user_id))
-await db.commit()
-return web.json_response({"status": "ok"})
+    data = await request.json()
+    user_id = int(data["user_id"])
+    code = data.get("code", "").strip().upper()
+    async with aiosqlite.connect(DB_PATH) as db:
+        cur = await db.execute("SELECT family_group FROM users WHERE family_code = ?", (code,))
+        row = await cur.fetchone()
+        if not row:
+            return web.json_response({"status": "not_found"}, status=404)
+        await db.execute("UPDATE users SET family_group = ? WHERE user_id = ?", (row[0], user_id))
+        await db.commit()
+    return web.json_response({"status": "ok"})
+
 async def delete_sub(request):
-sub_id = int(request.match_info.get("id"))
-user_id = int(request.query.get("user_id", 0))
-saved_add = float(request.query.get("saved", 0))
-async with aiosqlite.connect(DB_PATH) as db:
-await db.execute("DELETE FROM subscriptions WHERE id = ?", (sub_id,))
-if user_id and saved_add > 0:
-await db.execute("UPDATE users SET saved_month = saved_month + ? WHERE user_id = ?", (saved_add, user_id))
-await db.commit()
-return web.json_response({"status": "ok"})
+    sub_id = int(request.match_info.get("id"))
+    user_id = int(request.query.get("user_id", 0))
+    saved_add = float(request.query.get("saved", 0))
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("DELETE FROM subscriptions WHERE id = ?", (sub_id,))
+        if user_id and saved_add > 0:
+            await db.execute("UPDATE users SET saved_month = saved_month + ? WHERE user_id = ?", (saved_add, user_id))
+        await db.commit()
+    return web.json_response({"status": "ok"})
+
 async def keep_alive():
-last_notified_date = None
-while True:
-await asyncio.sleep(60)
-if WEBAPP_URL.startswith("https://"):
-try:
-async with ClientSession() as session:
-await session.get(WEBAPP_URL)
-except Exception:
-pass
-msk_now = datetime.now(timezone(timedelta(hours=3)))
-today_str = msk_now.strftime("%Y-%m-%d")
-if msk_now.hour == 10 and last_notified_date != today_str:
-last_notified_date = today_str
-tomorrow_day = (msk_now + timedelta(days=1)).day
-async with aiosqlite.connect(DB_PATH) as db:
-db.row_factory = aiosqlite.Row
-cursor = await db.execute("SELECT s.*, u.family_group FROM subscriptions s JOIN users u ON s.user_id = u.user_id WHERE s.billing_day = ?", (tomorrow_day,))
-rows = await cursor.fetchall()
-for row in rows:
-prefix = "⚠️ ЗАВТРА ЗАКАНЧИВАЕТСЯ ПРОБНЫЙ ПЕРИОД!" if row["is_trial"] else "🔔 Напоминание о списании"
-f_cur = await db.execute("SELECT user_id FROM users WHERE family_group = ?", (row["family_group"],))
-for f_user in await f_cur.fetchall():
-try:
-await bot.send_message(f_user["user_id"], f"{prefix}\n\nЗавтра ({tomorrow_day}-го числа) спишется {row['price']} ₽ за {row['name']}.", parse_mode="Markdown")
-except Exception:
-pass
+    last_notified_date = None
+    while True:
+        await asyncio.sleep(60)
+        if WEBAPP_URL.startswith("https://"):
+            try:
+                async with ClientSession() as session:
+                    await session.get(WEBAPP_URL)
+            except Exception:
+                pass
+        msk_now = datetime.now(timezone(timedelta(hours=3)))
+        today_str = msk_now.strftime("%Y-%m-%d")
+        if msk_now.hour == 10 and last_notified_date != today_str:
+            last_notified_date = today_str
+            tomorrow_day = (msk_now + timedelta(days=1)).day
+            async with aiosqlite.connect(DB_PATH) as db:
+                db.row_factory = aiosqlite.Row
+                cursor = await db.execute("SELECT s.*, u.family_group FROM subscriptions s JOIN users u ON s.user_id = u.user_id WHERE s.billing_day = ?", (tomorrow_day,))
+                rows = await cursor.fetchall()
+                for row in rows:
+                    prefix = "⚠️ ЗАВТРА ЗАКАНЧИВАЕТСЯ ПРОБНЫЙ ПЕРИОД!" if row["is_trial"] else "🔔 Напоминание о списании"
+                    f_cur = await db.execute("SELECT user_id FROM users WHERE family_group = ?", (row["family_group"],))
+                    for f_user in await f_cur.fetchall():
+                        try:
+                            await bot.send_message(f_user["user_id"], f"{prefix}\n\nЗавтра ({tomorrow_day}-го числа) спишется {row['price']} ₽ за **{row['name']}**.", parse_mode="Markdown")
+                        except Exception:
+                            pass
+
 async def main():
-await init_db()
-app = web.Application()
-app.router.add_get("/", index_handler)
-app.router.add_get("/api/subs", get_subs)
-app.router.add_post("/api/subs", add_sub)
-app.router.add_post("/api/parse_sms", parse_sms_api)
-app.router.add_post("/api/join_family", join_family_api)
-app.router.add_delete("/api/subs/{id}", delete_sub)
-runner = web.AppRunner(app)
-await runner.setup()
-site = web.TCPSite(runner, "0.0.0.0", PORT)
-await site.start()
-asyncio.create_task(keep_alive())
-await dp.start_polling(bot)
-if name == "main":
+    await init_db()
+    app = web.Application()
+    app.router.add_get("/", index_handler)
+    app.router.add_get("/api/subs", get_subs)
+    app.router.add_post("/api/subs", add_sub)
+    app.router.add_post("/api/parse_sms", parse_sms_api)
+    app.router.add_post("/api/join_family", join_family_api)
+    app.router.add_delete("/api/subs/{id}", delete_sub)
+    runner = web.AppRunner(app)
+    await runner.setup()
+    site = web.TCPSite(runner, "0.0.0.0", PORT)
+    await site.start()
+    asyncio.create_task(keep_alive())
+    await dp.start_polling(bot)
+
+if __name__ == "__main__":
     asyncio.run(main())
+                                         
