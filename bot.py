@@ -3,6 +3,7 @@ import os
 import re
 import secrets
 from datetime import datetime, timezone, timedelta
+import aiosqlite
 from aiohttp import web, ClientSession
 from aiogram import Bot, Dispatcher, types
 from aiogram.filters import CommandStart
@@ -11,61 +12,9 @@ from aiogram.types import WebAppInfo, InlineKeyboardMarkup, InlineKeyboardButton
 BOT_TOKEN = os.getenv("BOT_TOKEN")
 WEBAPP_URL = os.getenv("RENDER_EXTERNAL_URL", "https://example.com")
 PORT = int(os.getenv("PORT", 8080))
-TURSO_URL = os.getenv("TURSO_URL", "").replace("libsql://", "https://").rstrip("/")
-TURSO_TOKEN = os.getenv("TURSO_TOKEN", "")
+DB_PATH = "subscriptions.db"
 BOT_USERNAME_CACHE = "antisub_app_bot"
 ADMIN_ID = 7212266417
-
-def _to_arg(v):
-    if v is None: return {"type": "null"}
-    if isinstance(v, bool): return {"type": "integer", "value": "1" if v else "0"}
-    if isinstance(v, int): return {"type": "integer", "value": str(v)}
-    if isinstance(v, float): return {"type": "float", "value": v}
-    return {"type": "text", "value": str(v)}
-
-def _from_val(c):
-    if not c or c.get("type") == "null": return None
-    t, v = c.get("type"), c.get("value")
-    if t == "integer": return int(v)
-    if t == "float": return float(v)
-    return v
-
-class TursoCursor:
-    def __init__(self, rows, cols):
-        self._raw = [tuple(_from_val(x) for x in r) for r in rows]
-        self._dicts = [dict(zip(cols, r)) for r in self._raw] if cols else self._raw
-    async def fetchone(self):
-        return self._raw[0] if self._raw else None
-    async def fetchall(self):
-        return self._dicts
-
-class TursoConn:
-    def __init__(self):
-        self.row_factory = None
-        self._session = None
-    async def __aenter__(self):
-        self._session = ClientSession()
-        return self
-    async def __aexit__(self, *args):
-        if self._session: await self._session.close()
-    async def execute(self, sql, params=()):
-        payload = {"requests": [{"type": "execute", "stmt": {"sql": sql, "args": [_to_arg(p) for p in params]}}, {"type": "close"}]}
-        headers = {"Authorization": f"Bearer {TURSO_TOKEN}", "Content-Type": "application/json"}
-        async with self._session.post(f"{TURSO_URL}/v2/pipeline", json=payload, headers=headers) as resp:
-            data = await resp.json()
-            res = data["results"][0]["response"]["result"]
-            cols = [c["name"] for c in res.get("cols", [])] if self.row_factory else None
-            return TursoCursor(res.get("rows", []), cols)
-    async def commit(self):
-        pass
-
-class aiosqlite:
-    Row = True
-    @staticmethod
-    def connect(_):
-        return TursoConn()
-
-DB_PATH = "turso"
 
 bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher()
@@ -339,7 +288,8 @@ HTML_PAGE = """<!DOCTYPE html>
             var box = document.getElementById('smsBox');
             box.style.display = (box.style.display === 'none') ? 'flex' : 'none';
         }
-                async function parseSms() {
+
+        async function parseSms() {
             var txt = document.getElementById('smsText').value.trim();
             if (!txt) return;
             var res = await fetch('/api/parse_sms', {
@@ -353,8 +303,7 @@ HTML_PAGE = """<!DOCTYPE html>
             document.getElementById('smsBox').style.display = 'none';
             loadSubscriptions();
         }
-
-        function getManageUrl(name) {
+                function getManageUrl(name) {
             var n = name.toLowerCase();
             if (n.indexOf('яндекс') !== -1 || n.indexOf('yandex') !== -1 || n.indexOf('плюс') !== -1) return 'https://' + 'plus.yandex.ru' + '/my';
             if (n.indexOf('кинопоиск') !== -1) return 'https://' + 'www.kinopoisk.ru' + '/myplus/';
@@ -514,8 +463,7 @@ HTML_PAGE = """<!DOCTYPE html>
                 alert('Ошибка загрузки: ' + err.message);
             }
         }
-
-        async function addSubscription() {
+                async function addSubscription() {
             var name = document.getElementById('name').value.trim();
             var price = parseFloat(document.getElementById('price').value);
             var billing_day = parseInt(document.getElementById('day').value);
@@ -555,7 +503,6 @@ HTML_PAGE = """<!DOCTYPE html>
         renderChips();
         loadSubscriptions();
     </script>
-
 </body>
 </html>"""
 
@@ -575,6 +522,7 @@ async def ensure_user(db, user_id: int, first_name: str = "Пользовате�
     elif first_name and first_name != "Пользователь":
         await db.execute("UPDATE users SET first_name = ? WHERE user_id = ?", (first_name, user_id))
         await db.commit()
+
 @dp.message(CommandStart())
 async def cmd_start(message: types.Message):
     user_id = message.from_user.id
@@ -624,27 +572,15 @@ async def cmd_start(message: types.Message):
         "• помогу навести порядок в регулярных платежах\n\n"
         "Жми кнопку ниже и проверь свои подписки за 30 секунд 👇",
         reply_markup=kb
-    )
-@dp.message(CommandStart(deep_link=False), lambda m: False)
-async def _dummy():
-    pass
-
-@dp.message(lambda m: m.text == "/admin" and m.from_user.id == ADMIN_ID)
+)
+                @dp.message(lambda m: m.text == "/admin" and m.from_user.id == ADMIN_ID)
 async def admin_panel(message: types.Message):
     async with aiosqlite.connect(DB_PATH) as db:
         u_cur = await db.execute("SELECT COUNT(*), SUM(ref_count), SUM(saved_month) FROM users")
         u_row = await u_cur.fetchone()
-        total_users = u_row[0] or 0
-        total_refs = u_row[1] or 0
-        total_saved_year = (u_row[2] or 0) * 12
-
         s_cur = await db.execute("SELECT COUNT(*), SUM(price) FROM subscriptions")
         s_row = await s_cur.fetchone()
-        total_subs = s_row[0] or 0
-        total_subs_year = (s_row[1] or 0) * 12
-
-        now_iso = datetime.now().isoformat()
-        p_cur = await db.execute("SELECT COUNT(*) FROM users WHERE pro_until > ?", (now_iso,))
+        p_cur = await db.execute("SELECT COUNT(*) FROM users WHERE pro_until > ?", (datetime.now().isoformat(),))
         pro_users = (await p_cur.fetchone())[0] or 0
 
     kb = InlineKeyboardMarkup(inline_keyboard=[
@@ -653,11 +589,11 @@ async def admin_panel(message: types.Message):
     ])
     await message.answer(
         "👑 **Админ-панель AntiSub**\n\n"
-        f"👥 Всего пользователей: **{total_users}**\n"
-        f"🤝 Пришли по рефералке: **{total_refs}**\n"
+        f"👥 Всего пользователей: **{u_row[0] or 0}**\n"
+        f"🤝 Пришли по рефералке: **{u_row[1] or 0}**\n"
         f"👑 Активных PRO: **{pro_users}**\n"
-        f"💳 Добавлено подписок: **{total_subs}** (на {total_subs_year:,.0f} ₽/год)\n"
-        f"💰 Сэкономлено людьми: **{total_saved_year:,.0f} ₽/год**\n\n"
+        f"💳 Добавлено подписок: **{s_row[0] or 0}** (на {(s_row[1] or 0) * 12:,.0f} ₽/год)\n"
+        f"💰 Сэкономлено людьми: **{(u_row[2] or 0) * 12:,.0f} ₽/год**\n\n"
         "**Команды управления:**\n"
         "• `/send Текст` — рассылка всем\n"
         "• `/givepro ID дни` — выдать PRO (напр. `/givepro 123456 30`)",
@@ -752,8 +688,7 @@ async def admin_broadcast(message: types.Message):
         except Exception:
             failed += 1
     await message.answer(f"📢 **Рассылка завершена**\n✅ Доставлено: {sent}\n❌ Не доставлено: {failed}", parse_mode="Markdown")
-
-async def index_handler(request):
+                    async def index_handler(request):
     page = HTML_PAGE.replace("__BOT_USERNAME__", BOT_USERNAME_CACHE)
     return web.Response(text=page, content_type="text/html")
 
@@ -926,4 +861,4 @@ async def main():
 
 if __name__ == "__main__":
     asyncio.run(main())
-    
+        
