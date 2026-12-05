@@ -85,7 +85,10 @@ HTML_PAGE = """<!DOCTYPE html>
         <input type="text" id="name" placeholder="Название (например: Яндекс Плюс)">
         <div class="row">
             <input type="number" id="price" placeholder="Цена (₽)">
-            <input type="number" id="day" min="1" max="31" placeholder="Дата списания (1-31)">
+            <div style="width: 100%;">
+                <input type="number" id="day" min="1" max="31" placeholder="День списания">
+                <div style="font-size: 11px; color: var(--hint); margin-top: 4px; padding-left: 4px;">число месяца (1–31)</div>
+            </div>
         </div>
         <label class="checkbox-row">
             <input type="checkbox" id="isTrial">
