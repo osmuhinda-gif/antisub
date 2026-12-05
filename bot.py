@@ -22,12 +22,11 @@ class TursoCursor:
     def __init__(self, rs, cols):
         self._rows = [dict(zip(cols, r)) if cols else tuple(r) for r in rs.rows]
         self._raw = [tuple(r) for r in rs.rows]
-        self._idx = 0
     async def fetchone(self):
         return self._raw[0] if self._raw else None
     async def fetchall(self):
-        return self._rows if isinstance(self._rows[0], dict) else self._raw if self._raw else []
-
+        return self._rows if self._rows else []
+        
 class TursoConn:
     def __init__(self):
         self.row_factory = None
