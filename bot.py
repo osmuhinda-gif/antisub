@@ -531,7 +531,7 @@ async def cmd_start(message: types.Message):
         cursor = await db.execute("SELECT user_id FROM users WHERE user_id = ?", (user_id,))
         exists = await cursor.fetchone()
         await ensure_user(db, user_id, first_name)
-        if not exists and ref_id:
+        if ref_id:
             await db.execute("UPDATE users SET referrer_id = ? WHERE user_id = ?", (ref_id, user_id))
             await db.execute("UPDATE users SET ref_count = ref_count + 1 WHERE user_id = ?", (ref_id,))
             r_cur = await db.execute("SELECT ref_count, pro_until FROM users WHERE user_id = ?", (ref_id,))
