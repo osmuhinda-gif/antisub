@@ -587,49 +587,52 @@ async def cmd_start(message: types.Message):
 async def index_handler(request):
     page = HTML_PAGE.replace("__BOT_USERNAME__", BOT_USERNAME_CACHE)
     return web.Response(text=page, content_type="text/html")
-
 async def get_subs(request):
-    user_id = int(request.query.get("user_id", 0))
-    first_name = request.query.get("name", "Пользователь")
-    if not user_id:
-        return web.json_response({"error": "No user_id"}, status=400)
-    async with aiosqlite.connect(DB_PATH) as db:
-        await ensure_user(db, user_id, first_name)
-        db.row_factory = aiosqlite.Row
-        u_cur = await db.execute("SELECT * FROM users WHERE user_id = ?", (user_id,))
-        u_row = await u_cur.fetchone()
-        group = u_row["family_group"]
+    try:
+        user_id = int(request.query.get("user_id", 0))
+        first_name = request.query.get("name", "Пользователь")
+        if not user_id:
+            return web.json_response({"error": "No user_id"}, status=400)
+        async with aiosqlite.connect(DB_PATH) as db:
+            await ensure_user(db, user_id, first_name)
+            db.row_factory = aiosqlite.Row
+            u_cur = await db.execute("SELECT * FROM users WHERE user_id = ?", (user_id,))
+            u_row = await u_cur.fetchone()
+            group = u_row["family_group"]
 
-        cursor = await db.execute(
-            "SELECT s.* FROM subscriptions s JOIN users u ON s.user_id = u.user_id WHERE u.family_group = ? ORDER BY s.billing_day ASC",
-            (group,)
-        )
-        subs = [dict(row) for row in await cursor.fetchall()]
+            cursor = await db.execute(
+                "SELECT s.* FROM subscriptions s JOIN users u ON s.user_id = u.user_id WHERE u.family_group = ? ORDER BY s.billing_day ASC",
+                (group,)
+            )
+            subs = [dict(row) for row in await cursor.fetchall()]
 
-        l_cur = await db.execute("SELECT first_name, saved_month FROM users WHERE saved_month > 0 ORDER BY saved_month DESC LIMIT 10")
-        leaders = [{"name": r["first_name"] or "Аноним", "saved": r["saved_month"] * 12} for r in await l_cur.fetchall()]
+            l_cur = await db.execute("SELECT first_name, saved_month FROM users WHERE saved_month > 0 ORDER BY saved_month DESC LIMIT 10")
+            leaders = [{"name": r["first_name"] or "Аноним", "saved": r["saved_month"] * 12} for r in await l_cur.fetchall()]
 
-        now_dt = datetime.now()
-        pro_days_left = 0
-        is_pro = False
-        if user_id == ADMIN_ID:
-            is_pro = True
-            pro_days_left = -1
-        elif u_row["pro_until"]:
-            until_dt = datetime.fromisoformat(u_row["pro_until"])
-            if until_dt > now_dt:
+            now_dt = datetime.now()
+            pro_days_left = 0
+            is_pro = False
+            admin_id = globals().get("ADMIN_ID", 0)
+            if user_id == admin_id:
                 is_pro = True
-                pro_days_left = max(1, (until_dt - now_dt).days + 1)
+                pro_days_left = -1
+            elif u_row["pro_until"]:
+                until_dt = datetime.fromisoformat(u_row["pro_until"])
+                if until_dt > now_dt:
+                    is_pro = True
+                    pro_days_left = max(1, (until_dt - now_dt).days + 1)
 
-        return web.json_response({
-            "subscriptions": subs,
-            "saved_year": (u_row["saved_month"] or 0) * 12,
-            "referrals": u_row["ref_count"] or 0,
-            "is_pro": is_pro,
-            "pro_days_left": pro_days_left,
-            "family_code": u_row["family_code"],
-            "leaders": leaders
-        })
+            return web.json_response({
+                "subscriptions": subs,
+                "saved_year": (u_row["saved_month"] or 0) * 12,
+                "referrals": u_row["ref_count"] or 0,
+                "is_pro": is_pro,
+                "pro_days_left": pro_days_left,
+                "family_code": u_row["family_code"],
+                "leaders": leaders
+            })
+    except Exception as e:
+        return web.json_response({"error": str(e)}, status=500)
         
 async def add_sub(request):
     data = await request.json()
