@@ -76,29 +76,8 @@ HTML_PAGE = """<!DOCTYPE html>
     </style>
 </head>
 <body>
-    <div class="card-summary">
-        <p>Расходы на подписки в месяц</p>
-        <h2 id="totalMonth">0 ₽</h2>
-        <p id="totalYear">В год: 0 ₽</p>
-    </div>
-    <div class="form-box">
-        <input type="text" id="name" placeholder="Название (например: Яндекс Плюс)">
-        <div class="row">
-            <input type="number" id="price" placeholder="Цена (₽)">
-            <div style="width: 100%;">
-                <input type="number" id="day" min="1" max="31" placeholder="День списания">
-                <div style="font-size: 11px; color: var(--hint); margin-top: 4px; padding-left: 4px;">число месяца (1–31)</div>
-            </div>
-        </div>
-        <label class="checkbox-row">
-            <input type="checkbox" id="isTrial">
-            Это пробный период (напомнить жестче!)
-        </label>
-        <button class="primary" onclick="addSubscription()">+ Добавить подписку</button>
-    </div>
-    <h3 style="margin: 0 0 12px; font-size: 17px;">Мои активные подписки</h3>
-    <div class="sub-list" id="subList"></div>
-        <script>
+
+    <script>
         var userId = 123456789;
         try {
             if (window.Telegram && window.Telegram.WebApp) {
@@ -109,7 +88,7 @@ HTML_PAGE = """<!DOCTYPE html>
             }
         } catch (e) {}
 
-                function getManageUrl(name) {
+        function getManageUrl(name) {
             var n = name.toLowerCase();
             if (n.indexOf('яндекс') !== -1 || n.indexOf('yandex') !== -1 || n.indexOf('плюс') !== -1) return 'https://yandex.ru';
             if (n.indexOf('кинопоиск') !== -1) return 'https://kinopoisk.ru';
@@ -122,7 +101,7 @@ HTML_PAGE = """<!DOCTYPE html>
             if (n.indexOf('окко') !== -1 || n.indexOf('okko') !== -1) return 'https://okko.tv';
             if (n.indexOf('wink') !== -1 || n.indexOf('винк') !== -1) return 'https://wink.ru';
             if (n.indexOf('мтс') !== -1 || n.indexOf('mts') !== -1) return 'https://mts.ru';
-            return 'https://yandex.ru' + encodeURIComponent('как отключить подписку ' + name);
+            return 'https://ya.ru' + encodeURIComponent('как отключить подписку ' + name);
         }
 
         function manageSubscription(name) {
