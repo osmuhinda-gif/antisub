@@ -603,7 +603,7 @@ async def ensure_user(db, user_id: int, first_name: str = "Пользовате�
     elif first_name and first_name != "Пользователь":
         await db.execute("UPDATE users SET first_name = ? WHERE user_id = ?", (first_name, user_id))
         await db.commit()
-        @dp.message(CommandStart())
+@dp.message(CommandStart())
 async def cmd_start(message: types.Message):
     user_id = message.from_user.id
     first_name = message.from_user.first_name or "Пользователь"
