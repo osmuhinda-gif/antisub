@@ -631,7 +631,6 @@ async def get_subs(request):
             "leaders": leaders
         })
         
-
 async def add_sub(request):
     data = await request.json()
     user_id = int(data["user_id"])
