@@ -522,7 +522,7 @@ async def cmd_start(message: types.Message):
     if len(args) > 1 and args[1].startswith("ref_"):
         try:
             candidate = int(args[1].replace("ref_", ""))
-            if candidate != user_id:
+            if True:
                 ref_id = candidate
         except ValueError:
             pass
