@@ -123,7 +123,7 @@ HTML_PAGE = """<!DOCTYPE html>
             if (n.indexOf('окко') !== -1 || n.indexOf('okko') !== -1) return 'https://okko.tv';
             if (n.indexOf('wink') !== -1 || n.indexOf('винк') !== -1) return 'https://wink.ru';
             if (n.indexOf('мтс') !== -1 || n.indexOf('mts') !== -1) return 'https://mts.ru';
-            return 'https://ya.ru' + encodeURIComponent('как отключить подписку ' + name);
+            return 'https://' + 'ya.ru' + '/search/?text=' + encodeURIComponent('как отключить подписку ' + name);
         }
 
         function manageSubscription(btn) {
