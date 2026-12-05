@@ -223,7 +223,6 @@ HTML_PAGE = """<!DOCTYPE html>
         <button class="tab-btn" id="tab-family" onclick="switchTab('family')">👨‍👩‍👧 Семья</button>
         <button class="tab-btn" id="tab-ref" onclick="switchTab('ref')">🎁 Друзья</button>
     </div>
-
     <script>
         var botUsername = "__BOT_USERNAME__";
         var userId = 123456789;
@@ -289,8 +288,7 @@ HTML_PAGE = """<!DOCTYPE html>
             var box = document.getElementById('smsBox');
             box.style.display = (box.style.display === 'none') ? 'flex' : 'none';
         }
-
-        async function parseSms() {
+                async function parseSms() {
             var txt = document.getElementById('smsText').value.trim();
             if (!txt) return;
             var res = await fetch('/api/parse_sms', {
@@ -304,87 +302,8 @@ HTML_PAGE = """<!DOCTYPE html>
             document.getElementById('smsBox').style.display = 'none';
             loadSubscriptions();
         }
-            <script>
-        var botUsername = "__BOT_USERNAME__";
-        var userId = 123456789;
-        var userName = "Пользователь";
-        var currentYearSum = 0;
 
-        try {
-            if (window.Telegram && window.Telegram.WebApp) {
-                window.Telegram.WebApp.expand();
-                if (window.Telegram.WebApp.initDataUnsafe && window.Telegram.WebApp.initDataUnsafe.user) {
-                    userId = window.Telegram.WebApp.initDataUnsafe.user.id;
-                    userName = window.Telegram.WebApp.initDataUnsafe.user.first_name || "Пользователь";
-                }
-            }
-        } catch (e) {}
-
-        var presets = [
-            { name: 'Яндекс Плюс', price: 399 },
-            { name: 'Telegram Premium', price: 299 },
-            { name: 'Кинопоиск', price: 399 },
-            { name: 'VK Музыка', price: 199 },
-            { name: 'СберПрайм', price: 299 },
-            { name: 'Т-Банк Pro', price: 299 },
-            { name: 'Ozon Premium', price: 199 },
-            { name: 'Иви', price: 399 },
-            { name: 'Okko', price: 399 },
-            { name: 'Wink', price: 299 },
-            { name: 'МТС Premium', price: 249 },
-            { name: 'START', price: 499 },
-            { name: 'PREMIER', price: 299 },
-            { name: 'Литрес', price: 399 },
-            { name: 'Авито', price: 500 },
-            { name: 'Spotify', price: 250 },
-            { name: 'iCloud+', price: 149 },
-            { name: 'YouTube Premium', price: 350 }
-        ];
-
-        function switchTab(tab) {
-            var screens = document.querySelectorAll('.screen');
-            var btns = document.querySelectorAll('.tab-btn');
-            for (var i = 0; i < screens.length; i++) screens[i].classList.remove('active');
-            for (var j = 0; j < btns.length; j++) btns[j].classList.remove('active');
-            document.getElementById('screen-' + tab).classList.add('active');
-            document.getElementById('tab-' + tab).classList.add('active');
-        }
-
-        function renderChips() {
-            var box = document.getElementById('quickChips');
-            var html = '';
-            for (var i = 0; i < presets.length; i++) {
-                html += '<button class="chip" onclick="fillPreset(' + i + ')">+ ' + presets[i].name + ' · ' + presets[i].price + ' ₽</button>';
-            }
-            box.innerHTML = html;
-        }
-
-        function fillPreset(idx) {
-            document.getElementById('name').value = presets[idx].name;
-            document.getElementById('price').value = presets[idx].price;
-            document.getElementById('day').focus();
-        }
-
-        function toggleSmsBox() {
-            var box = document.getElementById('smsBox');
-            box.style.display = (box.style.display === 'none') ? 'flex' : 'none';
-        }
-
-        async function parseSms() {
-            var txt = document.getElementById('smsText').value.trim();
-            if (!txt) return;
-            var res = await fetch('/api/parse_sms', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ user_id: userId, text: txt })
-            });
-            var data = await res.json();
-            alert('Найдено и добавлено подписок: ' + (data.added || 0));
-            document.getElementById('smsText').value = '';
-            document.getElementById('smsBox').style.display = 'none';
-            loadSubscriptions();
-        }
-                function getManageUrl(name) {
+        function getManageUrl(name) {
             var n = name.toLowerCase();
             if (n.indexOf('яндекс') !== -1 || n.indexOf('yandex') !== -1 || n.indexOf('плюс') !== -1) return 'https://' + 'plus.yandex.ru' + '/my';
             if (n.indexOf('кинопоиск') !== -1) return 'https://' + 'www.kinopoisk.ru' + '/myplus/';
@@ -544,7 +463,8 @@ HTML_PAGE = """<!DOCTYPE html>
                 alert('Ошибка загрузки: ' + err.message);
             }
         }
-                async function addSubscription() {
+
+        async function addSubscription() {
             var name = document.getElementById('name').value.trim();
             var price = parseFloat(document.getElementById('price').value);
             var billing_day = parseInt(document.getElementById('day').value);
@@ -584,6 +504,7 @@ HTML_PAGE = """<!DOCTYPE html>
         renderChips();
         loadSubscriptions();
     </script>
+
 </body>
 </html>"""
 
