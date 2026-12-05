@@ -707,8 +707,7 @@ async def delete_sub(request):
             await db.execute("UPDATE users SET saved_month = saved_month + ? WHERE user_id = ?", (saved_add, user_id))
         await db.commit()
     return web.json_response({"status": "ok"})
-
-async def keep_alive():
+    async def keep_alive():
     last_notified_date = None
     while True:
         await asyncio.sleep(60)
