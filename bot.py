@@ -682,7 +682,7 @@ async def add_sub(request):
                 await db.execute("INSERT INTO subscriptions (user_id, name, price, billing_day, is_trial) VALUES (?, ?, ?, ?, 0)", (user_id, title, price, today_day))
                 added += 1
         await db.commit()
-    return web.json_response({"status": "ok", "added": added})
+        return web.json_response({"status": "ok", "added": added})
 
 async def join_family_api(request):
     data = await request.json()
