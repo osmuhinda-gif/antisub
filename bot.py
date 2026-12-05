@@ -646,12 +646,12 @@ async def parse_sms_api(request):
         for key, title, def_price in known:
             if key in text:
                 m = re.search(rf"{key}[^\d]{{0,25}}(\d{{2,5}})", text)
-                                price = float(m.group(1)) if m else float(def_price)
+                price = float(m.group(1)) if m else float(def_price)
                 await db.execute("INSERT INTO subscriptions (user_id, name, price, billing_day, is_trial) VALUES (?, ?, ?, ?, 0)", (user_id, title, price, today_day))
                 added += 1
         await db.commit()
     return web.json_response({"status": "ok", "added": added})
-
+    
 async def join_family_api(request):
     data = await request.json()
     user_id = int(data["user_id"])
