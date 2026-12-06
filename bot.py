@@ -2,6 +2,7 @@ import asyncio
 import os
 import re
 import secrets
+from urllib.parse import quote
 from datetime import datetime, timezone, timedelta
 import aiosqlite
 from aiohttp import web, ClientSession
@@ -451,15 +452,13 @@ if (p.get('uid')) userId = parseInt(p.get('uid'));
                     })
                 });
                 var data = await res.json();
-                if (data.status === 'invoice_sent') {
-                    alert('Счёт отправлен вам в чат с ботом! Закройте окно для оплаты.');
+                if (data.status === 'link_sent') {
+                    alert('Ссылка для связи с администратором отправлена вам в чат с ботом! Закройте приложение, чтобы перейти к оплате.');
                     if (window.Telegram && window.Telegram.WebApp) {
                         window.Telegram.WebApp.close();
                     }
-                } else if (data.status === 'request_sent') {
-                    alert('Заявка на PRO отправлена! Ожидайте сообщение от бота.');
                 } else {
-                    alert('Не удалось создать платёж.');
+                    alert('Не удалось отправить ссылку. Попробуйте позже.');
                 }
             } catch (err) {
                 alert('Ошибка оплаты: ' + err.message);
@@ -981,40 +980,49 @@ async def buy_pro_api(request):
     user_id = int(data["user_id"])
     user_name = data.get("user_name", "Пользователь")
     plan = data.get("plan", "month")
-    plans = {
-        "month": ("AntiSub PRO — 1 месяц", "Безлимит подписок, парсер SMS и анализ на 30 дней", 24900, "pro_month", 30, "249 ₽ (1 мес)"),
-        "year": ("AntiSub PRO — 1 год", "Безлимит подписок, парсер SMS и анализ на 365 дней", 200000, "pro_year", 365, "2 000 ₽ (1 год)"),
-        "forever": ("AntiSub PRO — Навсегда", "Пожизненный доступ ко всем функциям AntiSub PRO", 499000, "pro_forever", 36500, "4 990 ₽ (Навсегда)")
-    }
-    title, desc, amount, payload, days, text_label = plans.get(plan, plans["month"])
 
-    if PAYMENT_TOKEN:
-        try:
-            await bot.send_invoice(
-                chat_id=user_id,
-                title=title,
-                description=desc,
-                payload=payload,
-                provider_token=PAYMENT_TOKEN,
-                currency="RUB",
-                prices=[LabeledPrice(label=title, amount=amount)]
-            )
-            return web.json_response({"status": "invoice_sent"})
-        except Exception:
-            pass
+    plans = {
+        "month": (
+            "1 месяц — 249 ₽",
+            30,
+            f"Здравствуйте, я хочу купить подписку PRO на месяц в вашем боте AntiSub за 249 руб (мой ID: {user_id})"
+        ),
+        "year": (
+            "1 год — 2 000 ₽",
+            365,
+            f"Здравствуйте, я хочу купить подписку PRO на год в вашем боте AntiSub за 2 000 руб (мой ID: {user_id})"
+        ),
+        "forever": (
+            "Навсегда — 4 990 ₽",
+            36500,
+            f"Здравствуйте, я хочу купить подписку PRO навсегда в вашем боте AntiSub за 4 990 руб (мой ID: {user_id})"
+        )
+    }
+    label, days, prefill_text = plans.get(plan, plans["month"])
+    dm_url = f"https://t.me{quote(prefill_text)}"
+
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="💬 Написать @sm1let_kotost", url=dm_url)]
+    ])
 
     try:
         await bot.send_message(
+            user_id,
+            f"👑 **Оформление AntiSub PRO ({label})**\n\n"
+            "Нажмите кнопку ниже — откроется личный чат с администратором с уже готовым сообщением для оплаты и активации:",
+            parse_mode="Markdown",
+            reply_markup=kb
+        )
+        await bot.send_message(
             ADMIN_ID,
-            f"💳 **Заявка на покупку PRO**\n"
-            f"Пользователь: {user_name} (`{user_id}`)\n"
-            f"Тариф: **{text_label}**\n\n"
-            f"Выдать после оплаты:\n`/givepro {user_id} {days}`",
+            f"🔔 Пользователь {user_name} (`{user_id}`) нажал оплату тарифа **{label}**.\n"
+            f"Команда для выдачи после оплаты:\n`/givepro {user_id} {days}`",
             parse_mode="Markdown"
         )
-        return web.json_response({"status": "request_sent"})
+        return web.json_response({"status": "link_sent"})
     except Exception:
         return web.json_response({"status": "error"}, status=500)
+
 async def index_handler(request):
     page = HTML_PAGE.replace("__BOT_USERNAME__", BOT_USERNAME_CACHE)
     return web.Response(text=page, content_type="text/html")
