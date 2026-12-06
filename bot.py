@@ -9,7 +9,7 @@ from aiogram import Bot, Dispatcher, types, F
 from aiogram.filters import CommandStart
 from aiogram.types import (
     WebAppInfo, InlineKeyboardMarkup, InlineKeyboardButton,
-    LabeledPrice, PreCheckoutQuery
+    LabeledPrice, PreCheckoutQuery, FSInputFile
 )
 
 BOT_TOKEN = os.getenv("BOT_TOKEN")
@@ -966,6 +966,16 @@ async def admin_broadcast(message: types.Message):
             failed += 1
     await message.answer(f"📢 **Рассылка завершена**\n✅ Доставлено: {sent}\n❌ Не доставлено: {failed}", parse_mode="Markdown")
 
+@dp.message(lambda m: m.text == "/backup" and m.from_user.id == ADMIN_ID)
+async def admin_backup(message: types.Message):
+    if os.path.exists(DB_PATH):
+        await message.answer_document(
+            FSInputFile(DB_PATH),
+            caption="💾 Резервная копия базы данных AntiSub"
+        )
+    else:
+        await message.answer("Файл базы данных пока не создан.")
+        
 async def buy_pro_api(request):
     data = await request.json()
     user_id = int(data["user_id"])
