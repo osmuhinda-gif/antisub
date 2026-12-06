@@ -341,6 +341,10 @@ HTML_PAGE = """<!DOCTYPE html>
         <button class="tab-btn" id="tab-pro" onclick="switchTab('pro')">👑 PRO</button>
     </div>
     <script>
+        window.onerror = function(msg, url, line) {
+        alert("Ошибка JS: " + msg + " (строка " + line + ")");
+    };
+        
         var botUsername = "__BOT_USERNAME__";
         var userId = 123456789;
         var userName = "Пользователь";
