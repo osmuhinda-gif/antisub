@@ -38,16 +38,21 @@ class PgCursor:
             return [dict(r) for r in self._rows]
         return [tuple(r.values()) for r in self._rows]
         
+_POOL = None
+
 class PgConn:
     def __init__(self):
         self.row_factory = None
         self._conn = None
     async def __aenter__(self):
-        self._conn = await asyncpg.connect(DATABASE_URL, statement_cache_size=0)
+        global _POOL
+        if _POOL is None:
+            _POOL = await asyncpg.create_pool(DATABASE_URL, min_size=1, max_size=5, statement_cache_size=0)
+        self._conn = await _POOL.acquire()
         return self
     async def __aexit__(self, *args):
-        if self._conn:
-            await self._conn.close()
+        if self._conn and _POOL:
+            await _POOL.release(self._conn)
     async def execute(self, sql, params=()):
         q = _pg_sql(sql)
         if q.lstrip().upper().startswith("SELECT"):
@@ -163,7 +168,7 @@ HTML_PAGE = """<!DOCTYPE html>
         <span id="userRank" class="rank-badge">🌱 Новичок</span>
         <div style="display: flex; gap: 6px; align-items: center;">
             <button id="themeToggleBtn" onclick="toggleTheme()" style="display: none; background: var(--secondary-bg); color: var(--text); border: 1px solid rgba(128,128,128,0.2); padding: 4px 9px; border-radius: 20px; font-size: 12px; font-weight: 600; cursor: pointer;">🎨 Тема</button>
-            <span id="proStatus" class="rank-badge">Тариф FREE</span>
+            <span id="proStatus" class="rank-badge">Загрузка...</span>
         </div>
     </div>
 
