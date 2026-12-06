@@ -3,7 +3,7 @@ import os
 import re
 import secrets
 from datetime import datetime, timezone, timedelta
-import aiosqlite
+import asyncpg
 from aiohttp import web, ClientSession
 from aiogram import Bot, Dispatcher, types
 from aiogram.filters import CommandStart
@@ -12,9 +12,56 @@ from aiogram.types import WebAppInfo, InlineKeyboardMarkup, InlineKeyboardButton
 BOT_TOKEN = os.getenv("BOT_TOKEN")
 WEBAPP_URL = os.getenv("RENDER_EXTERNAL_URL", "https://example.com")
 PORT = int(os.getenv("PORT", 8080))
-DB_PATH = "subscriptions.db"
+DATABASE_URL = os.getenv("DATABASE_URL", "")
 BOT_USERNAME_CACHE = "antisub_app_bot"
 ADMIN_ID = 7212266417
+
+def _pg_sql(sql: str) -> str:
+    sql = sql.replace("INTEGER PRIMARY KEY AUTOINCREMENT", "SERIAL PRIMARY KEY")
+    idx = 0
+    while "?" in sql:
+        idx += 1
+        sql = sql.replace("?", f"${idx}", 1)
+    return sql
+
+class PgCursor:
+    def __init__(self, rows, as_dict: bool):
+        self._rows = rows or []
+        self._as_dict = as_dict
+    async def fetchone(self):
+        return tuple(self._rows[0].values()) if self._rows else None
+    async def fetchall(self):
+        if self._as_dict:
+            return [dict(r) for r in self._rows]
+        return [tuple(r.values()) for r in self._rows]
+
+class PgConn:
+    def __init__(self):
+        self.row_factory = None
+        self._conn = None
+    async def __aenter__(self):
+        self._conn = await asyncpg.connect(DATABASE_URL, statement_cache_size=0)
+        return self
+    async def __aexit__(self, *args):
+        if self._conn:
+            await self._conn.close()
+    async def execute(self, sql, params=()):
+        q = _pg_sql(sql)
+        if q.lstrip().upper().startswith("SELECT"):
+            rows = await self._conn.fetch(q, *params)
+            return PgCursor(rows, bool(self.row_factory))
+        await self._conn.execute(q, *params)
+        return PgCursor([], False)
+    async def commit(self):
+        pass
+
+class aiosqlite:
+    Row = True
+    @staticmethod
+    def connect(_):
+        return PgConn()
+
+DB_PATH = "supabase"
 
 bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher()
