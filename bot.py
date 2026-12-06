@@ -999,7 +999,7 @@ async def buy_pro_api(request):
         )
     }
     label, days, prefill_text = plans.get(plan, plans["month"])
-        dm_url = "https://t.me/" + "sm1let_kotost" + "?text=" + quote(prefill_text)
+    dm_url = "https://t.me/" + "sm1let_kotost" + "?text=" + quote(prefill_text)
 
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="💬 Написать @sm1let_kotost", url=dm_url)]
