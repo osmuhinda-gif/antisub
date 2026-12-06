@@ -238,6 +238,8 @@ HTML_PAGE = """<!DOCTYPE html>
         var botUsername = "__BOT_USERNAME__";
         var userId = 123456789;
         var userName = "Пользователь";
+        var urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.get('uid')) userId = parseInt(urlParams.get('uid'));
         var currentYearSum = 0;
 
         var presets = [
@@ -561,9 +563,10 @@ async def cmd_start(message: types.Message):
                     pass
         await db.commit()
 
-    kb = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="💳 Мои подписки", web_app=WebAppInfo(url=WEBAPP_URL))]
+        kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="💳 Мои подписки", web_app=WebAppInfo(url=f"{WEBAPP_URL}?uid={user_id}"))]
     ])
+        
     await message.answer(
         f"Привет, {first_name}! 👋\n\n"
         "Знаешь, сколько денег тихо утекает с карты на забытые подписки и пробные периоды за год? Обычно от 15 000 до 40 000 ₽ 💸\n\n"
