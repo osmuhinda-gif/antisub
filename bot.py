@@ -224,13 +224,9 @@ HTML_PAGE = """<!DOCTYPE html>
         <button class="tab-btn" id="tab-ref" onclick="switchTab('ref')">🎁 Друзья</button>
     </div>
     <script>
-        var botUsername = "__BOT_USERNAME__";
-        var userId = 123456789;
-        var userName = "Пользователь";
-        var currentYearSum = 0;
-
-        try {
+            try {
             if (window.Telegram && window.Telegram.WebApp) {
+                window.Telegram.WebApp.ready();
                 window.Telegram.WebApp.expand();
                 if (window.Telegram.WebApp.initDataUnsafe && window.Telegram.WebApp.initDataUnsafe.user) {
                     userId = window.Telegram.WebApp.initDataUnsafe.user.id;
@@ -238,6 +234,11 @@ HTML_PAGE = """<!DOCTYPE html>
                 }
             }
         } catch (e) {}
+
+        var botUsername = "__BOT_USERNAME__";
+        var userId = 123456789;
+        var userName = "Пользователь";
+        var currentYearSum = 0;
 
         var presets = [
             { name: 'Яндекс Плюс', price: 399 },
@@ -309,8 +310,8 @@ HTML_PAGE = """<!DOCTYPE html>
             if (n.indexOf('кинопоиск') !== -1) return 'https://kinopoisk.ru';
             if (n.indexOf('телеграм') !== -1 || n.indexOf('telegram') !== -1) return 'https://t.me';
             if (n.indexOf('вк') !== -1 || n.indexOf('vk') !== -1) return 'https://vk.com';
-            if (n.indexOf('сбер') !== -1 || n.indexOf('прайм') !== -1) return 'https://sberbank.com';
-            if (n.indexOf('тинькофф') !== -1 || n.indexOf('т-банк') !== -1 || n.indexOf('pro') !== -1) return 'https://tbank.ru';
+            if (n.indexOf('сбер') !== -1 || n.indexOf('прайм') !== -1) return 'https://www.banki.ru/news/daytheme/?id=11004768';
+            if (n.indexOf('тинькофф') !== -1 || n.indexOf('т-банк') !== -1 || n.indexOf('pro') !== -1) return 'https://www.tbank.ru/bank/help/general/pro/pro-subscription/control/';
             if (n.indexOf('озон') !== -1 || n.indexOf('ozon') !== -1) return 'https://ozon.ru';
             if (n.indexOf('иви') !== -1 || n.indexOf('ivi') !== -1) return 'https://ivi.ru';
             if (n.indexOf('окко') !== -1 || n.indexOf('okko') !== -1) return 'https://okko.tv';
@@ -828,7 +829,7 @@ async def keep_alive():
                 pass
         msk_now = datetime.now(timezone(timedelta(hours=3)))
         today_str = msk_now.strftime("%Y-%m-%d")
-        if msk_now.hour == 10 and last_notified_date != today_str:
+        if msk_now.hour >= 10 and last_notified_date != today_str:
             last_notified_date = today_str
             tomorrow_day = (msk_now + timedelta(days=1)).day
             async with aiosqlite.connect(DB_PATH) as db:
