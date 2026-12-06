@@ -223,7 +223,6 @@ HTML_PAGE = """<!DOCTYPE html>
         <button class="tab-btn" id="tab-family" onclick="switchTab('family')">👨‍👩‍👧 Семья</button>
         <button class="tab-btn" id="tab-ref" onclick="switchTab('ref')">🎁 Друзья</button>
     </div>
-
     <script>
         var botUsername = "__BOT_USERNAME__";
         var userId = 123456789;
@@ -293,10 +292,10 @@ HTML_PAGE = """<!DOCTYPE html>
         }
 
         async function parseSms() {
-                if (!hasUnlimitedSubs && currentSubCount >= 3) {
-                alert('Массовое добавление из SMS при лимите 3 подписки доступно только со статусом PRO.');
+            if (!hasUnlimitedSubs && currentSubCount >= 3) {
+                alert('На бесплатном тарифе доступно до 3 подписок. Массовое добавление из SMS открывается со статусом PRO.');
                 return;
-            } 
+            }
             var txt = document.getElementById('smsText').value.trim();
             if (!txt) return;
             var res = await fetch('/api/parse_sms', {
@@ -310,6 +309,7 @@ HTML_PAGE = """<!DOCTYPE html>
             document.getElementById('smsBox').style.display = 'none';
             loadSubscriptions();
         }
+
         function getManageUrl(name) {
             var n = name.toLowerCase();
             if (n.indexOf('яндекс') !== -1 || n.indexOf('yandex') !== -1 || n.indexOf('плюс') !== -1) return 'https://yandex.ru';
@@ -343,7 +343,6 @@ HTML_PAGE = """<!DOCTYPE html>
                 window.open(url, '_blank');
             }
         }
-
         function shareStats() {
             var shareText = 'Оказывается, я трачу на подписки ' + currentYearSum.toLocaleString('ru-RU') + ' ₽ в год 😱 А сколько сливаешь ты? Посчитай за 30 секунд:';
             var botLink = 'https://t.me' + botUsername + '?start=ref_' + userId;
@@ -386,6 +385,7 @@ HTML_PAGE = """<!DOCTYPE html>
                 alert('Код не найден. Проверьте правильность ввода.');
             }
         }
+
         async function loadSubscriptions() {
             try {
                 var res = await fetch('/api/subs?user_id=' + userId + '&name=' + encodeURIComponent(userName));
@@ -430,6 +430,7 @@ HTML_PAGE = """<!DOCTYPE html>
                 var isPro = data.is_pro || false;
                 currentSubCount = data.subscriptions ? data.subscriptions.length : 0;
                 hasUnlimitedSubs = isPro;
+
                 document.getElementById('refCountText').innerText = refs;
                 document.getElementById('familyCodeDisplay').innerText = data.family_code || '—';
 
@@ -472,13 +473,15 @@ HTML_PAGE = """<!DOCTYPE html>
                 alert('Ошибка загрузки: ' + err.message);
             }
         }
+
         async function addSubscription() {
-                if (!hasUnlimitedSubs && currentSubCount >= 3) {
+            if (!hasUnlimitedSubs && currentSubCount >= 3) {
                 if (confirm('На бесплатном тарифе можно добавить до 3 подписок.\n\nАктивируйте статус PRO (или пригласите 5 друзей для получения PRO бесплатно), чтобы добавить неограниченное количество подписок! Перейти в раздел «Друзья»?')) {
                     switchTab('ref');
                 }
                 return;
             }
+
             var name = document.getElementById('name').value.trim();
             var price = parseFloat(document.getElementById('price').value);
             var billing_day = parseInt(document.getElementById('day').value);
