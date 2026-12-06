@@ -458,7 +458,7 @@ HTML_PAGE = """<!DOCTYPE html>
 
                         var badge = sub.is_trial ? '<span class="badge-trial">ПРОБНЫЙ</span>' : '';
                         var cleanName = sub.name.replace(/"/g, '');
-                        list.innerHTML += '<div class="sub-item"><div style="display: flex; justify-content: space-between; align-items: center;"><div class="sub-info"><h4>' + sub.name + ' ' + badge + '</h4><span>Списание ' + sub.billing_day + '-го числа</span></div><span class="price">' + sub.price + ' ₽</span></div><div style="display: flex; justify-content: flex-end; align-items: center; gap: 8px; border-top: 1px solid rgba(128,128,128,0.12); padding-top: 8px;"><button data-name="' + cleanName + '" onclick="manageSubscription(this)" style="background: rgba(37, 99, 235, 0.12); color: var(--btn); border: none; padding: 6px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer;">Управлять ↗</button><button class="del-btn" onclick="deleteSubscription(' + sub.id + ', ' + sub.price + ')">✕</button></div></div>';
+                        list.innerHTML += '<div class="sub-item"><div style="display: flex; justify-content: space-between; align-items: center;"><div class="sub-info"><h4>' + sub.name + ' ' + badge + '</h4><span>Списание ' + sub.billing_day + '-го числа</span></div><span class="price">' + sub.price + ' ₽</span></div><div style="display: flex; justify-content: flex-end; align-items: center; gap: 8px; border-top: 1px solid rgba(128,128,128,0.12); padding-top: 8px;"><button data-name="' + cleanName + '" onclick="manageSubscription(this)" style="background: rgba(37, 99, 235, 0.12); color: var(--btn); border: none; padding: 6px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer;">Управлять ↗</button><button class="del-btn" onclick="deleteSubscription(' + sub.id + ', ' + sub.price + ', this)"
                     }
                 }
 
@@ -518,7 +518,8 @@ HTML_PAGE = """<!DOCTYPE html>
                 alert('Ошибка загрузки: ' + err.message);
             }
         }
-                async function addSubscription() {
+
+        async function addSubscription() {
             var name = document.getElementById('name').value.trim();
             var price = parseFloat(document.getElementById('price').value);
             var billing_day = parseInt(document.getElementById('day').value);
@@ -529,6 +530,17 @@ HTML_PAGE = """<!DOCTYPE html>
                 return;
             }
 
+            document.getElementById('name').value = '';
+            document.getElementById('price').value = '';
+            document.getElementById('day').value = '';
+            document.getElementById('isTrial').checked = false;
+
+            var list = document.getElementById('subList');
+            if (list.innerText.indexOf('Пока нет') !== -1) list.innerHTML = '';
+            var badge = is_trial ? '<span class="badge-trial">ПРОБНЫЙ</span>' : '';
+            var cleanName = name.replace(/"/g, '');
+            list.insertAdjacentHTML('afterbegin', '<div class="sub-item" style="opacity:0.75;"><div style="display: flex; justify-content: space-between; align-items: center;"><div class="sub-info"><h4>' + name + ' ' + badge + '</h4><span>Списание ' + billing_day + '-го числа · сохраняется...</span></div><span class="price">' + price + ' ₽</span></div></div>');
+
             try {
                 var res = await fetch('/api/subs', {
                     method: 'POST',
@@ -537,26 +549,23 @@ HTML_PAGE = """<!DOCTYPE html>
                 });
                 if (!res.ok) {
                     alert('Сервер вернул ошибку: ' + res.status);
-                    return;
                 }
-                document.getElementById('name').value = '';
-                document.getElementById('price').value = '';
-                document.getElementById('day').value = '';
-                document.getElementById('isTrial').checked = false;
                 loadSubscriptions();
             } catch (err) {
                 alert('Ошибка при сохранении: ' + err.message);
             }
         }
 
-        async function deleteSubscription(id, price) {
+        async function deleteSubscription(id, price, btn) {
             var countAsSaved = confirm('Вы отключили эту подписку? Добавить ' + (price * 12) + ' ₽/год в копилку экономии?');
+            if (btn) {
+                var card = btn.closest('.sub-item');
+                if (card) card.remove();
+            }
             await fetch('/api/subs/' + id + '?user_id=' + userId + '&saved=' + (countAsSaved ? price : 0), { method: 'DELETE' });
             loadSubscriptions();
         }
 
-        renderChips();
-        loadSubscriptions();
     </script>
 </body>
 </html>"""
