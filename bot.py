@@ -317,7 +317,7 @@ HTML_PAGE = """<!DOCTYPE html>
                 <div>
                     <div>
                         <b style="font-size: 15px;">1 год</b>
-                        <span class="plan-badge">ВЫГОДА 33%</span>
+                        <span class="plan-badge">ВЫГОДА 33% (1 000 ₽)</span>
                     </div>
                     <div style="font-size: 12px; color: var(--hint);">Всего 166 ₽/мес</div>
                 </div>
@@ -999,7 +999,7 @@ async def buy_pro_api(request):
         )
     }
     label, days, prefill_text = plans.get(plan, plans["month"])
-    dm_url = f"https://t.me{quote(prefill_text)}"
+        dm_url = "https://t.me/" + "sm1let_kotost" + "?text=" + quote(prefill_text)
 
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="💬 Написать @sm1let_kotost", url=dm_url)]
