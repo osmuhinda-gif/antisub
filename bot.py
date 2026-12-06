@@ -25,7 +25,7 @@ HTML_PAGE = """<!DOCTYPE html>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>AntiSub</title>
-    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script src="https://telegram.org/js/telegram-web-app.js после telegram.org"></script>
     <style>
         :root {
             --bg: var(--tg-theme-bg-color, #ffffff);
@@ -110,875 +110,755 @@ HTML_PAGE = """<!DOCTYPE html>
 </head>
 <body>
     <div class="top-header">
-        <div class="rank-badge" id="userRank">🌱 Новичок</div>
-        <div class="pro-pill" id="proBadge" onclick="switchTab('pro')">FREE</div>
+        <span id="userRank" class="rank-badge">🌱 Новичок</span>
+        <div style="display: flex; gap: 6px; align-items: center;">
+            <button id="themeToggleBtn" onclick="toggleTheme()" style="display: none; background: var(--secondary-bg); color: var(--text); border: 1px solid rgba(128,128,128,0.2); padding: 4px 9px; border-radius: 20px; font-size: 12px; font-weight: 600; cursor: pointer;">🎨 Тема</button>
+            <span id="proStatus" class="rank-badge">Тариф FREE</span>
+        </div>
     </div>
 
-    <!-- ЭКРАН 1: ГЛАВНАЯ -->
-    <div id="screen-main" class="screen active">
+    <div id="screen-subs" class="screen active">
         <div class="card-summary">
+            <p>Расходы на подписки в месяц</p>
             <h2 id="totalMonth">0 ₽</h2>
-            <p>Траты в месяц • Активно: <span id="activeCount">0</span></p>
+            <p id="totalYear">В год: 0 ₽</p>
             <div class="forecast-row">
-                <div class="forecast-box">За год<b id="totalYear">0 ₽</b></div>
-                <div class="forecast-box">Ближайшее<b id="nextPayment">—</b></div>
+                <div class="forecast-box">Ближайшее списание<b id="nextBillText">Нет данных</b></div>
+                <div class="forecast-box">Остаток до конца мес.<b id="restMonthText">0 ₽</b></div>
             </div>
-            <button class="share-btn" onclick="shareStats()">📤 Поделиться статистикой</button>
+            <button class="share-btn" onclick="shareStats()">📤 Поделиться результатом с друзьями</button>
         </div>
 
         <div class="saved-card">
-            <span>💰 Сэкономлено на отменах:</span>
-            <span id="savedAmount">0 ₽</span>
+            <span>💰 Сэкономлено за год:</span>
+            <span id="savedTotal">0 ₽</span>
         </div>
 
-        <div class="quick-scroll">
-            <div class="chip" onclick="quickFill('Яндекс Плюс', 299, 30)">🎵 Яндекс Плюс</div>
-            <div class="chip" onclick="quickFill('Telegram Premium', 299, 30)">✈️ TG Premium</div>
-            <div class="chip" onclick="quickFill('Кинопоиск', 299, 30)">🎬 Кинопоиск</div>
-            <div class="chip" onclick="quickFill('VK Музыка', 179, 30)">🎧 VK Музыка</div>
-            <div class="chip" onclick="quickFill('iCloud 50 ГБ', 59, 30)">☁️ iCloud</div>
-            <div class="chip" onclick="quickFill('VPN', 350, 30)">🛡️ VPN</div>
-        </div>
+        <div style="font-size: 12px; color: var(--hint); margin-bottom: 6px;">Быстрый выбор сервиса:</div>
+        <div class="quick-scroll" id="quickChips"></div>
 
         <div class="form-box">
-            <input type="text" id="subName" placeholder="Название сервиса (например: Netflix)">
+            <input type="text" id="name" placeholder="Название (например: Яндекс Плюс)">
             <div class="row">
-                <input type="number" id="subPrice" placeholder="Цена ₽">
-                <input type="number" id="subDays" placeholder="Через дней" value="30">
+                <input type="number" id="price" placeholder="Цена (₽)">
+                <div style="width: 100%;">
+                    <input type="number" id="day" min="1" max="31" placeholder="День списания">
+                    <div style="font-size: 11px; color: var(--hint); margin-top: 3px; padding-left: 4px;">число месяца (1–31)</div>
+                </div>
             </div>
             <label class="checkbox-row">
-                <input type="checkbox" id="subTrial"> Это пробный период (Trial)
+                <input type="checkbox" id="isTrial">
+                Это пробный период (напомнить жестче!)
             </label>
             <button class="primary" onclick="addSubscription()">+ Добавить подписку</button>
+            <button class="secondary" onclick="toggleSmsBox()">📋 Вставить из SMS / выписки банка</button>
+            <div id="smsBox" style="display: none; flex-direction: column; gap: 8px; margin-top: 6px;">
+                <textarea id="smsText" rows="4" placeholder="Вставьте текст SMS или выписки (например: Списание 399р Яндекс Плюс 15.11)..."></textarea>
+                <button class="primary" onclick="parseSms()">Найти и добавить подписки</button>
+            </div>
         </div>
 
+        <h3 style="margin: 0 0 10px; font-size: 16px;">Мои активные подписки</h3>
         <div class="sub-list" id="subList"></div>
     </div>
-
-    <!-- ЭКРАН 2: АНАЛИТИКА И СКАНЕР (PRO) -->
-    <div id="screen-tools" class="screen">
-        <div id="toolsLock" class="lock-overlay">
-            <h3>🔒 Раздел для AntiSub PRO</h3>
-            <p style="color: var(--hint); font-size: 13px;">Авто-поиск подписок по банковским SMS и умный прогноз трат доступны в PRO-версии.</p>
-            <button class="primary" onclick="switchTab('pro')">Открыть PRO</button>
-        </div>
-        <div id="toolsContent" style="display:none;">
-            <div class="box">
-                <h4 style="margin:0;">📲 Парсер SMS от банка</h4>
-                <textarea id="smsText" rows="4" placeholder="Вставьте текст SMS о списании, например: Spisanie 299 RUB YANDEX.PLUS..."></textarea>
-                <button class="primary" onclick="parseSms()">Распознать и добавить</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- ЭКРАН 3: ЛАЙФХАКИ -->
     <div id="screen-hacks" class="screen">
-        <div class="box">
-            <div class="hack-item">
-                <b>💡 Как не платить за продление Trial</b>
-                <p style="font-size:13px; color:var(--hint); margin:4px 0 0;">Отменяйте подписку в настройках Apple ID / Google Play сразу после оформления — доступ останется до конца пробного срока.</p>
+        <div id="hacksLocked" class="lock-overlay">
+            <h3>🔒 Раздел закрыт</h3>
+            <p style="font-size: 13px; color: var(--hint);">Пригласите всего <b>1 друга</b> по своей ссылке (или активируйте PRO), чтобы открыть умный анализ трат и секреты экономии до 50% на подписках.</p>
+            <button class="primary" onclick="switchTab('ref')">Пригласить 1 друга</button>
+        </div>
+        <div id="hacksContent" style="display: none;">
+            <div class="box">
+                <h3 style="margin: 0; font-size: 16px;">📊 Умный анализ твоих трат</h3>
+                <p id="workHoursText" style="margin: 0; font-size: 13px; color: var(--hint);"></p>
             </div>
-            <div class="hack-item">
-                <b>💳 Виртуальная карта для подписок</b>
-                <p style="font-size:13px; color:var(--hint); margin:4px 0 0;">Заведите отдельную виртуальную карту с лимитом 1 ₽ — сервисы не смогут списать деньги молча.</p>
-            </div>
-            <div class="hack-item">
-                <b>👨‍👩‍👧‍👦 Семейные тарифы</b>
-                <p style="font-size:13px; color:var(--hint); margin:4px 0 0;">Яндекс Плюс, YouTube и Spotify в семейном доступе обходятся в 3–4 раза дешевле на человека.</p>
+            <div class="box">
+                <h3 style="margin: 0 0 6px; font-size: 16px;">💡 Как платить за подписки в 2 раза меньше</h3>
+                <div class="hack-item"><b>1. Семейные тарифы на 4-х</b><br><span style="font-size: 13px; color: var(--hint);">Яндекс Плюс, СберПрайм и Spotify позволяют добавить до 3–5 аккаунтов. Скидывайтесь с друзьями и платите 80 ₽ вместо 399 ₽.</span></div>
+                <div class="hack-item"><b>2. Оплата бонусами и кешбэком</b><br><span style="font-size: 13px; color: var(--hint);">В Т-Банке, Сбере и Альфе раз в месяц выпадает категория повышенного кешбэка на онлайн-сервисы и маркетплейсы (до 100% на первый месяц).</span></div>
+                <div class="hack-item"><b>3. Кнопка «Хочу отменить»</b><br><span style="font-size: 13px; color: var(--hint);">При попытке отменить Иви, Okko или Яндекс Плюс в личном кабинете сервис часто предлагает скидку 50% на следующие 3 месяца, чтобы удержать вас.</span></div>
             </div>
         </div>
     </div>
 
-    <!-- ЭКРАН 4: PRO ТАРИФ -->
-    <div id="screen-pro" class="screen">
-        <div class="box">
-            <h3 style="margin:0;">👑 AntiSub PRO</h3>
-            <p style="font-size:13px; color:var(--hint); margin:0;">
-                • Безлимит на количество подписок (в Free до 3)<br>
-                • Парсер банковских SMS в один клик<br>
-                • Эксклюзивная тёмно-золотая тема (Gold Theme)<br>
-                • Уведомления в Telegram за 3 дня и 1 день до списания
-            </p>
-            <button class="secondary" onclick="toggleGoldTheme()">🎨 Переключить Gold-тему</button>
-            <button class="primary" id="buyProBtn" onclick="buyPro()">Активировать PRO за Stars ⭐</button>
+    <div id="screen-family" class="screen">
+        <div id="familyLocked" class="lock-overlay">
+            <h3>👨‍👩‍👧 Семейный бюджет закрыт</h3>
+            <p style="font-size: 13px; color: var(--hint);">Пригласите <b>3 друзей</b> (или получите PRO), чтобы объединить список подписок с партнером и получать общие пуши.</p>
+            <button class="primary" onclick="switchTab('ref')">Перейти к приглашениям</button>
+        </div>
+        <div id="familyContent" style="display: none;">
+            <div class="box">
+                <h3 style="margin: 0; font-size: 16px;">👨‍👩‍👧 Общий список подписок</h3>
+                <p style="margin: 0; font-size: 13px; color: var(--hint);">Отправьте этот код партнеру, чтобы вести общие траты вместе:</p>
+                <div id="familyCodeDisplay" style="font-size: 20px; font-weight: 800; text-align: center; padding: 10px; background: var(--bg); border-radius: 10px;">—</div>
+                <div class="row">
+                    <input type="text" id="joinCodeInput" placeholder="Введите код партнера">
+                    <button class="primary" onclick="joinFamily()" style="white-space: nowrap;">Войти</button>
+                </div>
+            </div>
         </div>
     </div>
 
-    <!-- НИЖНЕЕ МЕНЮ -->
+    <div id="screen-ref" class="screen">
+        <div class="box">
+            <h3 style="margin: 0; font-size: 16px;">🎁 Приглашай друзей — забирай бонусы</h3>
+            <p style="margin: 0; font-size: 13px; color: var(--hint);">Приглашено друзей: <b id="refCountText" style="color: var(--text);">0</b></p>
+            <div style="font-size: 12px; line-height: 1.6;">
+                • <b>1 друг:</b> Умный анализ + Лайфхаки экономии 50%<br>
+                • <b>3 друга:</b> Семейный доступ + Темная тема<br>
+                • <b>Каждые 5 друзей (5, 10, 15...):</b> +5 дней статуса <b>PRO</b>!
+            </div>
+            <button class="primary" onclick="inviteFriend()">📩 Отправить приглашение другу</button>
+        </div>
+        <div class="box">
+            <h3 style="margin: 0 0 6px; font-size: 16px;">🏆 Топ-10 экономных участников</h3>
+            <div id="leaderboardList" style="font-size: 13px; display: flex; flex-direction: column; gap: 6px;"></div>
+        </div>
+    </div>
+
     <div class="tab-bar">
-        <button class="tab-btn active" id="tab-main" onclick="switchTab('main')">📋 Подписки</button>
-        <button class="tab-btn" id="tab-tools" onclick="switchTab('tools')">📲 SMS-скан</button>
-        <button class="tab-btn" id="tab-hacks" onclick="switchTab('hacks')">💡 Лайфхаки</button>
-        <button class="tab-btn" id="tab-pro" onclick="switchTab('pro')">👑 PRO</button>
+        <button class="tab-btn active" id="tab-subs" onclick="switchTab('subs')">💳 Подписки</button>
+        <button class="tab-btn" id="tab-hacks" onclick="switchTab('hacks')">💡 Анализ</button>
+        <button class="tab-btn" id="tab-family" onclick="switchTab('family')">👨‍👩‍👧 Семья</button>
+        <button class="tab-btn" id="tab-ref" onclick="switchTab('ref')">🎁 Друзья</button>
     </div>
     <script>
-        const tg = window.Telegram.WebApp;
-        tg.ready();
-        tg.expand();
+        var botUsername = "__BOT_USERNAME__";
+        var userId = 123456789;
+        var userName = "Пользователь";
+        var currentYearSum = 0;
 
-        const initData = tg.initData || "";
-        let appState = { is_pro: false, saved_total: 0, subs: [] };
-
-        function apiHeaders() {
-            return {
-                "Content-Type": "application/json",
-                "X-Telegram-Init-Data": initData
-            };
-        }
-
-        function switchTab(name) {
-            document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
-            document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
-            document.getElementById("screen-" + name).classList.add("active");
-            document.getElementById("tab-" + name).classList.add("active");
-            if (tg.HapticFeedback) tg.HapticFeedback.selectionChanged();
-        }
-
-        function quickFill(name, price, days) {
-            document.getElementById("subName").value = name;
-            document.getElementById("subPrice").value = price;
-            document.getElementById("subDays").value = days;
-            if (tg.HapticFeedback) tg.HapticFeedback.impactOccurred("light");
-        }
-
-        function updateRank(saved) {
-            const el = document.getElementById("userRank");
-            if (saved >= 10000) el.textContent = "👑 Мастер экономии";
-            else if (saved >= 3000) el.textContent = "🛡️ Охотник за списаниями";
-            else if (saved >= 500) el.textContent = "⚡ Бережливый";
-            else el.textContent = "🌱 Новичок";
-        }
-
-        function renderApp() {
-            const proBadge = document.getElementById("proBadge");
-            const toolsLock = document.getElementById("toolsLock");
-            const toolsContent = document.getElementById("toolsContent");
-
-            if (appState.is_pro) {
-                proBadge.textContent = "👑 PRO";
-                toolsLock.style.display = "none";
-                toolsContent.style.display = "block";
-                document.getElementById("buyProBtn").textContent = "✅ PRO уже активен";
-                document.getElementById("buyProBtn").disabled = true;
-            } else {
-                proBadge.textContent = "FREE";
-                toolsLock.style.display = "block";
-                toolsContent.style.display = "none";
-            }
-
-            let monthSum = 0;
-            let minDays = null;
-            const list = document.getElementById("subList");
-            list.innerHTML = "";
-
-            if (!appState.subs.length) {
-                list.innerHTML = `<div style="text-align:center; color:var(--hint); padding:20px; font-size:13px;">Пока нет активных подписок. Добавьте первую выше ☝️</div>`;
-            }
-
-            appState.subs.forEach(sub => {
-                monthSum += Number(sub.price);
-                if (minDays === null || sub.days_left < minDays) {
-                    minDays = sub.days_left;
+        try {
+            if (window.Telegram && window.Telegram.WebApp) {
+                window.Telegram.WebApp.expand();
+                if (window.Telegram.WebApp.initDataUnsafe && window.Telegram.WebApp.initDataUnsafe.user) {
+                    userId = window.Telegram.WebApp.initDataUnsafe.user.id;
+                    userName = window.Telegram.WebApp.initDataUnsafe.user.first_name || "Пользователь";
                 }
+            }
+        } catch (e) {}
 
-                const trialBadge = sub.is_trial ? `<span class="badge-trial">TRIAL</span>` : "";
-                const daysText = sub.days_left <= 0 ? "Сегодня!" : `Через ${sub.days_left} дн.`;
+        var presets = [
+            { name: 'Яндекс Плюс', price: 399 },
+            { name: 'Telegram Premium', price: 299 },
+            { name: 'Кинопоиск', price: 399 },
+            { name: 'VK Музыка', price: 199 },
+            { name: 'СберПрайм', price: 299 },
+            { name: 'Т-Банк Pro', price: 299 },
+            { name: 'Ozon Premium', price: 199 },
+            { name: 'Иви', price: 399 },
+            { name: 'Okko', price: 399 },
+            { name: 'Wink', price: 299 },
+            { name: 'МТС Premium', price: 249 },
+            { name: 'START', price: 499 },
+            { name: 'PREMIER', price: 299 },
+            { name: 'Литрес', price: 399 },
+            { name: 'Авито', price: 500 },
+            { name: 'Spotify', price: 250 },
+            { name: 'iCloud+', price: 149 },
+            { name: 'YouTube Premium', price: 350 }
+        ];
 
-                const item = document.createElement("div");
-                item.className = "sub-item";
-                item.innerHTML = `
-                    <div style="display:flex; justify-content:space-between; align-items:center;">
-                        <div class="sub-info">
-                            <h4>${sub.name} ${trialBadge}</h4>
-                            <span>Списание: ${daysText} (${sub.next_date})</span>
-                        </div>
-                        <div style="display:flex; align-items:center; gap:10px;">
-                            <div class="price">${sub.price} ₽</div>
-                            <button class="del-btn" title="Отменить и записать в экономию" onclick="cancelSub(${sub.id}, ${sub.price})">✕</button>
-                        </div>
-                    </div>
-                `;
-                list.appendChild(item);
-            });
-
-            document.getElementById("totalMonth").textContent = Math.round(monthSum) + " ₽";
-            document.getElementById("totalYear").textContent = Math.round(monthSum * 12) + " ₽";
-            document.getElementById("activeCount").textContent = appState.subs.length;
-            document.getElementById("nextPayment").textContent = minDays === null ? "—" : (minDays <= 0 ? "Сегодня" : minDays + " дн.");
-            document.getElementById("savedAmount").textContent = Math.round(appState.saved_total) + " ₽";
-            updateRank(appState.saved_total);
+        function switchTab(tab) {
+            var screens = document.querySelectorAll('.screen');
+            var btns = document.querySelectorAll('.tab-btn');
+            for (var i = 0; i < screens.length; i++) screens[i].classList.remove('active');
+            for (var j = 0; j < btns.length; j++) btns[j].classList.remove('active');
+            document.getElementById('screen-' + tab).classList.add('active');
+            document.getElementById('tab-' + tab).classList.add('active');
         }
 
-        async function loadData() {
-            try {
-                const res = await fetch("/api/state", { headers: apiHeaders() });
-                if (res.ok) {
-                    appState = await res.json();
-                    renderApp();
-                }
-            } catch (e) {
-                console.error(e);
+        function renderChips() {
+            var box = document.getElementById('quickChips');
+            var html = '';
+            for (var i = 0; i < presets.length; i++) {
+                html += '<button class="chip" onclick="fillPreset(' + i + ')">+ ' + presets[i].name + ' · ' + presets[i].price + ' ₽</button>';
             }
+            box.innerHTML = html;
         }
 
-        async function addSubscription() {
-            const name = document.getElementById("subName").value.trim();
-            const price = parseFloat(document.getElementById("subPrice").value);
-            const days = parseInt(document.getElementById("subDays").value || "30", 10);
-            const is_trial = document.getElementById("subTrial").checked;
-
-            if (!name || isNaN(price) || price < 0) {
-                tg.showAlert("Укажите название и корректную цену подписки.");
-                return;
-            }
-
-            const res = await fetch("/api/subs", {
-                method: "POST",
-                headers: apiHeaders(),
-                body: JSON.stringify({ name, price, days, is_trial })
-            });
-            const data = await res.json();
-
-            if (!res.ok) {
-                if (data.error === "LIMIT_REACHED") {
-                    tg.showConfirm("В бесплатной версии доступно до 3 подписок. Открыть PRO без ограничений?", (ok) => {
-                        if (ok) switchTab("pro");
-                    });
-                } else {
-                    tg.showAlert(data.error || "Ошибка добавления");
-                }
-                return;
-            }
-
-            document.getElementById("subName").value = "";
-            document.getElementById("subPrice").value = "";
-            document.getElementById("subTrial").checked = false;
-            if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred("success");
-            await loadData();
+        function fillPreset(idx) {
+            document.getElementById('name').value = presets[idx].name;
+            document.getElementById('price').value = presets[idx].price;
+            document.getElementById('day').focus();
         }
 
-        async function cancelSub(subId, price) {
-            tg.showConfirm(`Отменить подписку и добавить ${price} ₽ в копилку сэкономленного?`, async (ok) => {
-                if (!ok) return;
-                const res = await fetch(`/api/subs/${subId}`, {
-                    method: "DELETE",
-                    headers: apiHeaders()
-                });
-                if (res.ok) {
-                    if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred("success");
-                    await loadData();
-                }
-            });
+        function toggleSmsBox() {
+            var box = document.getElementById('smsBox');
+            box.style.display = (box.style.display === 'none') ? 'flex' : 'none';
         }
 
         async function parseSms() {
-            const text = document.getElementById("smsText").value.trim();
-            if (!text) return;
-
-            const res = await fetch("/api/parse_sms", {
-                method: "POST",
-                headers: apiHeaders(),
-                body: JSON.stringify({ text })
+            var txt = document.getElementById('smsText').value.trim();
+            if (!txt) return;
+            var res = await fetch('/api/parse_sms', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ user_id: userId, text: txt })
             });
-            const data = await res.json();
-            if (res.ok && data.name) {
-                document.getElementById("subName").value = data.name;
-                document.getElementById("subPrice").value = data.price;
-                document.getElementById("subDays").value = 30;
-                document.getElementById("smsText").value = "";
-                switchTab("main");
-                tg.showAlert(`Распознано: ${data.name} (${data.price} ₽). Проверьте и нажмите «Добавить».`);
-            } else {
-                tg.showAlert(data.error || "Не удалось распознать сумму или сервис из SMS.");
-            }
+            var data = await res.json();
+            alert('Найдено и добавлено подписок: ' + (data.added || 0));
+            document.getElementById('smsText').value = '';
+            document.getElementById('smsBox').style.display = 'none';
+            loadSubscriptions();
+        }
+        function getManageUrl(name) {
+            var n = name.toLowerCase();
+            if (n.indexOf('яндекс') !== -1 || n.indexOf('yandex') !== -1 || n.indexOf('плюс') !== -1) return 'https://yandex.ru';
+            if (n.indexOf('кинопоиск') !== -1) return 'https://kinopoisk.ru';
+            if (n.indexOf('телеграм') !== -1 || n.indexOf('telegram') !== -1) return 'https://t.me';
+            if (n.indexOf('вк') !== -1 || n.indexOf('vk') !== -1) return 'https://vk.com';
+            if (n.indexOf('сбер') !== -1 || n.indexOf('прайм') !== -1) return 'https://sberbank.com';
+            if (n.indexOf('тинькофф') !== -1 || n.indexOf('т-банк') !== -1 || n.indexOf('pro') !== -1) return 'https://tbank.ru';
+            if (n.indexOf('озон') !== -1 || n.indexOf('ozon') !== -1) return 'https://ozon.ru';
+            if (n.indexOf('иви') !== -1 || n.indexOf('ivi') !== -1) return 'https://ivi.ru';
+            if (n.indexOf('окко') !== -1 || n.indexOf('okko') !== -1) return 'https://okko.tv';
+            if (n.indexOf('wink') !== -1 || n.indexOf('винк') !== -1) return 'https://wink.ru';
+            if (n.indexOf('мтс') !== -1 || n.indexOf('mts') !== -1) return 'https://mts.ru';
+            if (n.indexOf('старт') !== -1 || n.indexOf('start') !== -1) return 'https://start.ru';
+            if (n.indexOf('премьер') !== -1 || n.indexOf('premier') !== -1) return 'https://premier.one';
+            if (n.indexOf('литрес') !== -1 || n.indexOf('litres') !== -1) return 'https://litres.ru';
+            if (n.indexOf('авито') !== -1 || n.indexOf('avito') !== -1) return 'https://avito.ru';
+            if (n.indexOf('spotify') !== -1 || n.indexOf('спотифай') !== -1) return 'https://spotify.com';
+            if (n.indexOf('apple') !== -1 || n.indexOf('эпл') !== -1 || n.indexOf('icloud') !== -1) return 'https://apple.com';
+            if (n.indexOf('google') !== -1 || n.indexOf('гугл') !== -1 || n.indexOf('youtube') !== -1 || n.indexOf('ютуб') !== -1) return 'https://google.com';
+            return 'https://ya.ru' + encodeURIComponent('как отключить подписку ' + name);
         }
 
-        function toggleGoldTheme() {
-            if (!appState.is_pro) {
-                tg.showAlert("Gold-тема доступна только владельцам AntiSub PRO 👑");
-                return;
-            }
-            document.body.classList.toggle("gold-theme");
-            localStorage.setItem("antisub_gold", document.body.classList.contains("gold-theme") ? "1" : "0");
-        }
-
-        async function buyPro() {
-            const res = await fetch("/api/create_invoice", {
-                method: "POST",
-                headers: apiHeaders()
-            });
-            const data = await res.json();
-            if (res.ok && data.invoice_link) {
-                tg.openInvoice(data.invoice_link, async (status) => {
-                    if (status === "paid") {
-                        tg.showAlert("🎉 Поздравляем! AntiSub PRO активирован!");
-                        await loadData();
-                    }
-                });
+        function manageSubscription(btn) {
+            var name = btn.getAttribute('data-name') || '';
+            var url = getManageUrl(name);
+            if (window.Telegram && window.Telegram.WebApp) {
+                if (url.indexOf('https://t.me') === 0) window.Telegram.WebApp.openTelegramLink(url);
+                else window.Telegram.WebApp.openLink(url);
             } else {
-                tg.showAlert(data.error || "Не удалось создать счёт на оплату.");
+                window.open(url, '_blank');
             }
         }
 
         function shareStats() {
-            const month = document.getElementById("totalMonth").textContent;
-            const saved = document.getElementById("savedAmount").textContent;
-            const text = `Я контролирую свои подписки в AntiSub: трачу ${month}/мес и уже сэкономил ${saved} на отменах! 💸`;
-            const shareUrl = `https://t.me{encodeURIComponent("https://t.me")}&text=${encodeURIComponent(text)}`;
-            tg.openTelegramLink(shareUrl);
+            var shareText = 'Оказывается, я трачу на подписки ' + currentYearSum.toLocaleString('ru-RU') + ' ₽ в год 😱 А сколько сливаешь ты? Посчитай за 30 секунд:';
+            var botLink = 'https://t.me' + botUsername + '?start=ref_' + userId;
+            var shareUrl = 'https://t.me' + encodeURIComponent(botLink) + '&text=' + encodeURIComponent(shareText);
+            if (window.Telegram && window.Telegram.WebApp) window.Telegram.WebApp.openTelegramLink(shareUrl);
+            else window.open(shareUrl, '_blank');
         }
 
-        if (localStorage.getItem("antisub_gold") === "1") {
-            document.body.classList.add("gold-theme");
+        function inviteFriend() {
+            var shareText = 'Держи крутой трекер подписок в Telegram — напоминает отключить пробный период до списания и помогает экономить деньги:';
+            var botLink = 'https://t.me' + botUsername + '?start=ref_' + userId;
+            var shareUrl = 'https://t.me' + encodeURIComponent(botLink) + '&text=' + encodeURIComponent(shareText);
+            if (window.Telegram && window.Telegram.WebApp) window.Telegram.WebApp.openTelegramLink(shareUrl);
+            else window.open(shareUrl, '_blank');
         }
-        loadData();
+
+        function toggleTheme() {
+            if (document.body.classList.contains('gold-theme')) {
+                document.body.classList.remove('gold-theme');
+                localStorage.setItem('antisub_theme', 'light');
+            } else {
+                document.body.classList.add('gold-theme');
+                localStorage.setItem('antisub_theme', 'gold');
+            }
+        }
+
+        async function joinFamily() {
+            var code = document.getElementById('joinCodeInput').value.trim().toUpperCase();
+            if (!code) return;
+            var res = await fetch('/api/join_family', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ user_id: userId, code: code })
+            });
+            var data = await res.json();
+            if (data.status === 'ok') {
+                alert('Вы успешно подключились к семейному списку!');
+                loadSubscriptions();
+            } else {
+                alert('Код не найден. Проверьте правильность ввода.');
+            }
+        }
+        async function loadSubscriptions() {
+            try {
+                var res = await fetch('/api/subs?user_id=' + userId + '&name=' + encodeURIComponent(userName));
+                var data = await res.json();
+                var list = document.getElementById('subList');
+                list.innerHTML = '';
+                var monthSum = 0;
+                var restMonth = 0;
+                var today = new Date().getDate();
+                var nearestSub = null;
+                var minDiff = 99;
+
+                if (!data.subscriptions || data.subscriptions.length === 0) {
+                    list.innerHTML = '<p style="color: var(--hint); text-align: center;">Пока нет добавленных подписок</p>';
+                } else {
+                    for (var i = 0; i < data.subscriptions.length; i++) {
+                        var sub = data.subscriptions[i];
+                        monthSum += sub.price;
+                        if (sub.billing_day >= today) restMonth += sub.price;
+                        var diff = (sub.billing_day >= today) ? (sub.billing_day - today) : (30 - today + sub.billing_day);
+                        if (diff < minDiff) { minDiff = diff; nearestSub = sub; }
+
+                        var badge = sub.is_trial ? '<span class="badge-trial">ПРОБНЫЙ</span>' : '';
+                        var cleanName = sub.name.replace(/"/g, '');
+                        list.innerHTML += '<div class="sub-item"><div style="display: flex; justify-content: space-between; align-items: center;"><div class="sub-info"><h4>' + sub.name + ' ' + badge + '</h4><span>Списание ' + sub.billing_day + '-го числа</span></div><span class="price">' + sub.price + ' ₽</span></div><div style="display: flex; justify-content: flex-end; align-items: center; gap: 8px; border-top: 1px solid rgba(128,128,128,0.12); padding-top: 8px;"><button data-name="' + cleanName + '" onclick="manageSubscription(this)" style="background: rgba(37, 99, 235, 0.12); color: var(--btn); border: none; padding: 6px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer;">Управлять ↗</button><button class="del-btn" onclick="deleteSubscription(' + sub.id + ', ' + sub.price + ')">✕</button></div></div>';
+                    }
+                }
+
+                currentYearSum = monthSum * 12;
+                document.getElementById('totalMonth').innerText = monthSum.toLocaleString('ru-RU') + ' ₽';
+                document.getElementById('totalYear').innerText = 'В год уходит: ' + currentYearSum.toLocaleString('ru-RU') + ' ₽';
+                document.getElementById('savedTotal').innerText = (data.saved_year || 0).toLocaleString('ru-RU') + ' ₽';
+                document.getElementById('restMonthText').innerText = restMonth.toLocaleString('ru-RU') + ' ₽';
+                if (nearestSub) {
+                    var when = (minDiff === 0) ? 'Сегодня' : ('Через ' + minDiff + ' дн.');
+                    document.getElementById('nextBillText').innerText = when + ' · ' + nearestSub.name;
+                } else {
+                    document.getElementById('nextBillText').innerText = 'Нет данных';
+                }
+
+                var refs = data.referrals || 0;
+                var isPro = data.is_pro || false;
+                document.getElementById('refCountText').innerText = refs;
+                document.getElementById('familyCodeDisplay').innerText = data.family_code || '—';
+
+                if (isPro) {
+                    document.getElementById('proStatus').className = 'pro-pill';
+                    var daysText = (data.pro_days_left === -1) ? 'НАВСЕГДА' : ('ост. ' + data.pro_days_left + ' дн.');
+                    document.getElementById('proStatus').innerText = '👑 PRO (' + daysText + ')';
+                } else {
+                    document.getElementById('proStatus').className = 'rank-badge';
+                    document.getElementById('proStatus').innerText = 'Тариф FREE';
+                }
+
+                if (refs >= 5 || isPro) document.getElementById('userRank').innerText = '🥷 Финансовый ниндзя';
+                else if (refs >= 1) document.getElementById('userRank').innerText = '🛡 Спасатель бюджета';
+                else document.getElementById('userRank').innerText = '🌱 Новичок';
+
+                if (refs >= 3 || isPro) {
+                    document.getElementById('themeToggleBtn').style.display = 'inline-block';
+                    var savedTheme = localStorage.getItem('antisub_theme');
+                    if (savedTheme !== 'light') document.body.classList.add('gold-theme');
+                }
+                if (refs >= 1 || isPro) {
+                    document.getElementById('hacksLocked').style.display = 'none';
+                    document.getElementById('hacksContent').style.display = 'block';
+                    var hours = Math.round(currentYearSum / 500);
+                    document.getElementById('workHoursText').innerText = 'Твои подписки стоят ' + currentYearSum.toLocaleString('ru-RU') + ' ₽ в год — это примерно ' + hours + ' часов (или ' + Math.ceil(hours / 8) + ' рабочих дней) твоей жизни.';
+                }
+                if (refs >= 3 || isPro) {
+                    document.getElementById('familyLocked').style.display = 'none';
+                    document.getElementById('familyContent').style.display = 'block';
+                }
+
+                var lbHtml = '';
+                var leaders = data.leaders || [];
+                for (var k = 0; k < leaders.length; k++) {
+                    lbHtml += '<div style="display: flex; justify-content: space-between;"><span>' + (k + 1) + '. ' + leaders[k].name + '</span><b>' + leaders[k].saved.toLocaleString('ru-RU') + ' ₽</b></div>';
+                }
+                document.getElementById('leaderboardList').innerHTML = lbHtml || '<span style="color: var(--hint);">Пока пусто — стань первым!</span>';
+            } catch (err) {
+                alert('Ошибка загрузки: ' + err.message);
+            }
+        }
+        async function addSubscription() {
+            var name = document.getElementById('name').value.trim();
+            var price = parseFloat(document.getElementById('price').value);
+            var billing_day = parseInt(document.getElementById('day').value);
+            var is_trial = document.getElementById('isTrial').checked ? 1 : 0;
+
+            if (!name || isNaN(price) || isNaN(billing_day) || billing_day < 1 || billing_day > 31) {
+                alert('Заполните название, цену и день списания (от 1 до 31)');
+                return;
+            }
+
+            try {
+                var res = await fetch('/api/subs', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ user_id: userId, name: name, price: price, billing_day: billing_day, is_trial: is_trial })
+                });
+                if (!res.ok) {
+                    alert('Сервер вернул ошибку: ' + res.status);
+                    return;
+                }
+                document.getElementById('name').value = '';
+                document.getElementById('price').value = '';
+                document.getElementById('day').value = '';
+                document.getElementById('isTrial').checked = false;
+                loadSubscriptions();
+            } catch (err) {
+                alert('Ошибка при сохранении: ' + err.message);
+            }
+        }
+
+        async function deleteSubscription(id, price) {
+            var countAsSaved = confirm('Вы отключили эту подписку? Добавить ' + (price * 12) + ' ₽/год в копилку экономии?');
+            await fetch('/api/subs/' + id + '?user_id=' + userId + '&saved=' + (countAsSaved ? price : 0), { method: 'DELETE' });
+            loadSubscriptions();
+        }
+
+        renderChips();
+        loadSubscriptions();
     </script>
 </body>
-</html>
-"""
-import hmac
-import hashlib
-import json
-from urllib.parse import parse_qsl
+</html>"""
 
 async def init_db():
     async with aiosqlite.connect(DB_PATH) as db:
-        await db.execute("""
-            CREATE TABLE IF NOT EXISTS users (
-                user_id INTEGER PRIMARY KEY,
-                username TEXT,
-                full_name TEXT,
-                is_pro INTEGER DEFAULT 0,
-                saved_total REAL DEFAULT 0,
-                created_at TEXT
-            )
-        """)
-        await db.execute("""
-            CREATE TABLE IF NOT EXISTS subscriptions (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                user_id INTEGER NOT NULL,
-                name TEXT NOT NULL,
-                price REAL NOT NULL,
-                next_date TEXT NOT NULL,
-                is_trial INTEGER DEFAULT 0,
-                notified_3d INTEGER DEFAULT 0,
-                notified_1d INTEGER DEFAULT 0,
-                created_at TEXT
-            )
-        """)
+        await db.execute("CREATE TABLE IF NOT EXISTS subscriptions (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, name TEXT NOT NULL, price REAL NOT NULL, billing_day INTEGER NOT NULL, is_trial INTEGER DEFAULT 0)")
+        await db.execute("CREATE TABLE IF NOT EXISTS users (user_id INTEGER PRIMARY KEY, first_name TEXT, referrer_id INTEGER, ref_count INTEGER DEFAULT 0, pro_until TEXT, family_code TEXT, family_group TEXT, saved_month REAL DEFAULT 0)")
         await db.commit()
 
-async def get_or_create_user(user_id: int, username: str = "", full_name: str = ""):
-    async with aiosqlite.connect(DB_PATH) as db:
-        async with db.execute("SELECT user_id, is_pro, saved_total FROM users WHERE user_id = ?", (user_id,)) as cur:
-            row = await cur.fetchone()
-        if row:
-            if username or full_name:
-                await db.execute(
-                    "UPDATE users SET username = COALESCE(NULLIF(?, ''), username), full_name = COALESCE(NULLIF(?, ''), full_name) WHERE user_id = ?",
-                    (username, full_name, user_id)
-                )
-                await db.commit()
-            return {"user_id": row[0], "is_pro": bool(row[1]), "saved_total": float(row[2] or 0)}
-        now = datetime.now(timezone.utc).isoformat()
-        await db.execute(
-            "INSERT INTO users (user_id, username, full_name, is_pro, saved_total, created_at) VALUES (?, ?, ?, 0, 0, ?)",
-            (user_id, username, full_name, now)
-        )
+async def ensure_user(db, user_id: int, first_name: str = "Пользователь"):
+    cursor = await db.execute("SELECT user_id, family_code, family_group FROM users WHERE user_id = ?", (user_id,))
+    row = await cursor.fetchone()
+    if not row:
+        code = secrets.token_hex(3).upper()
+        await db.execute("INSERT INTO users (user_id, first_name, ref_count, family_code, family_group, saved_month) VALUES (?, ?, 0, ?, ?, 0)", (user_id, first_name, code, code))
         await db.commit()
-        return {"user_id": user_id, "is_pro": False, "saved_total": 0.0}
-
-def verify_telegram_init_data(init_data: str) -> dict | None:
-    if not init_data or not BOT_TOKEN:
-        return None
-    try:
-        parsed = dict(parse_qsl(init_data, strict_parsing=True))
-    except ValueError:
-        return None
-    received_hash = parsed.pop("hash", None)
-    if not received_hash:
-        return None
-
-    data_check_string = "\n".join(f"{k}={v}" for k, v in sorted(parsed.items()))
-    secret_key = hmac.new(b"WebAppData", BOT_TOKEN.encode("utf-8"), hashlib.sha256).digest()
-    calculated_hash = hmac.new(secret_key, data_check_string.encode("utf-8"), hashlib.sha256).hexdigest()
-
-    if not hmac.compare_digest(calculated_hash, received_hash):
-        return None
-
-    user_raw = parsed.get("user")
-    if not user_raw:
-        return None
-    try:
-        return json.loads(user_raw)
-    except json.JSONDecodeError:
-        return None
-
-async def get_auth_user(request: web.Request) -> dict | None:
-    init_data = request.headers.get("X-Telegram-Init-Data", "")
-    tg_user = verify_telegram_init_data(init_data)
-    if not tg_user or "id" not in tg_user:
-        return None
-    uid = int(tg_user["id"])
-    uname = tg_user.get("username", "")
-    fname = f"{tg_user.get('first_name', '')} {tg_user.get('last_name', '')}".strip()
-    return await get_or_create_user(uid, uname, fname)
-
-async def handle_index(request: web.Request):
-    return web.Response(text=HTML_PAGE, content_type="text/html")
-
-async def handle_get_state(request: web.Request):
-    user = await get_auth_user(request)
-    if not user:
-        return web.json_response({"error": "Unauthorized"}, status=401)
-
-    today = datetime.now(timezone.utc).date()
-    subs = []
-    async with aiosqlite.connect(DB_PATH) as db:
-        async with db.execute(
-            "SELECT id, name, price, next_date, is_trial FROM subscriptions WHERE user_id = ? ORDER BY next_date ASC",
-            (user["user_id"],)
-        ) as cur:
-            rows = await cur.fetchall()
-            for r in rows:
-                try:
-                    nd = datetime.strptime(r[3], "%Y-%m-%d").date()
-                    days_left = (nd - today).days
-                except ValueError:
-                    days_left = 0
-                subs.append({
-                    "id": r[0],
-                    "name": r[1],
-                    "price": r[2],
-                    "next_date": r[3],
-                    "is_trial": bool(r[4]),
-                    "days_left": days_left
-                })
-
-    return web.json_response({
-        "is_pro": user["is_pro"] or (user["user_id"] == ADMIN_ID),
-        "saved_total": user["saved_total"],
-        "subs": subs
-    })
-
-async def handle_add_sub(request: web.Request):
-    user = await get_auth_user(request)
-    if not user:
-        return web.json_response({"error": "Unauthorized"}, status=401)
-
-    try:
-        data = await request.json()
-    except Exception:
-        return web.json_response({"error": "Invalid JSON"}, status=400)
-
-    name = str(data.get("name", "")).strip()[:60]
-    try:
-        price = float(data.get("price", 0))
-        days = int(data.get("days", 30))
-    except (ValueError, TypeError):
-        return web.json_response({"error": "Неверные числовые данные"}, status=400)
-
-    is_trial = 1 if data.get("is_trial") else 0
-    if not name or price < 0 or days < 0 or days > 3650:
-        return web.json_response({"error": "Проверьте название, цену и количество дней"}, status=400)
-
-    is_pro = user["is_pro"] or (user["user_id"] == ADMIN_ID)
-    async with aiosqlite.connect(DB_PATH) as db:
-        if not is_pro:
-            async with db.execute("SELECT COUNT(*) FROM subscriptions WHERE user_id = ?", (user["user_id"],)) as cur:
-                count = (await cur.fetchone())[0]
-            if count >= 3:
-                return web.json_response({"error": "LIMIT_REACHED"}, status=403)
-
-        next_date = (datetime.now(timezone.utc).date() + timedelta(days=days)).strftime("%Y-%m-%d")
-        now = datetime.now(timezone.utc).isoformat()
-        await db.execute(
-            "INSERT INTO subscriptions (user_id, name, price, next_date, is_trial, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-            (user["user_id"], name, price, next_date, is_trial, now)
-        )
+    elif first_name and first_name != "Пользователь":
+        await db.execute("UPDATE users SET first_name = ? WHERE user_id = ?", (first_name, user_id))
         await db.commit()
-
-    return web.json_response({"ok": True})
-
-async def handle_delete_sub(request: web.Request):
-    user = await get_auth_user(request)
-    if not user:
-        return web.json_response({"error": "Unauthorized"}, status=401)
-
-    try:
-        sub_id = int(request.match_info["sub_id"])
-    except ValueError:
-        return web.json_response({"error": "Invalid ID"}, status=400)
-
-    async with aiosqlite.connect(DB_PATH) as db:
-        async with db.execute(
-            "SELECT price FROM subscriptions WHERE id = ? AND user_id = ?",
-            (sub_id, user["user_id"])
-        ) as cur:
-            row = await cur.fetchone()
-
-        if not row:
-            return web.json_response({"error": "Подписка не найдена"}, status=404)
-
-        price = float(row[0] or 0)
-        await db.execute("DELETE FROM subscriptions WHERE id = ? AND user_id = ?", (sub_id, user["user_id"]))
-        await db.execute("UPDATE users SET saved_total = saved_total + ? WHERE user_id = ?", (price, user["user_id"]))
-        await db.commit()
-
-    return web.json_response({"ok": True})
-
-
-PRO_PRICE_STARS = 150
-
-KNOWN_SERVICES = {
-    "yandex": "Яндекс Плюс",
-    "kinopoisk": "Кинопоиск",
-    "vk": "VK Музыка",
-    "telegram": "Telegram Premium",
-    "apple": "Apple / iCloud",
-    "icloud": "iCloud",
-    "netflix": "Netflix",
-    "spotify": "Spotify",
-    "youtube": "YouTube Premium",
-    "okko": "Okko",
-    "ivi": "Иви",
-    "wink": "Wink",
-    "sber": "СберПрайм",
-    "tinkoff": "Т-Банк Pro",
-    "mts": "МТС Premium",
-    "ozon": "Ozon Premium",
-    "chatgpt": "ChatGPT Plus",
-    "openai": "OpenAI"
-}
-
-async def handle_parse_sms(request: web.Request):
-    user = await get_auth_user(request)
-    if not user:
-        return web.json_response({"error": "Unauthorized"}, status=401)
-
-    is_pro = user["is_pro"] or (user["user_id"] == ADMIN_ID)
-    if not is_pro:
-        return web.json_response({"error": "Доступно только в AntiSub PRO"}, status=403)
-
-    try:
-        data = await request.json()
-    except Exception:
-        return web.json_response({"error": "Invalid JSON"}, status=400)
-
-    text = str(data.get("text", "")).strip()
-    if not text:
-        return web.json_response({"error": "Пустой текст SMS"}, status=400)
-
-    price_match = re.search(r"(\d+(?:[.,]\d{1,2})?)\s*(?:RUB|Р|₽|руб)", text, re.IGNORECASE)
-    if not price_match:
-        price_match = re.search(r"(?:покупка|списание|оплата|spisanie|pokupka)[^\d]{0,15}(\d+(?:[.,]\d{1,2})?)", text, re.IGNORECASE)
-
-    if not price_match:
-        return web.json_response({"error": "Не найдена сумма списания в SMS"}, status=400)
-
-    price = float(price_match.group(1).replace(",", "."))
-    lower_text = text.lower()
-    detected_name = None
-
-    for key, title in KNOWN_SERVICES.items():
-        if key in lower_text:
-            detected_name = title
-            break
-
-    if not detected_name:
-        merchant_match = re.search(r"(?:RUB|Р|₽|руб)\.?\s+([A-Za-z0-9._*-]{3,30})", text, re.IGNORECASE)
-        if merchant_match:
-            detected_name = merchant_match.group(1).strip(".*- ")
-        else:
-            detected_name = "Подписка из SMS"
-
-    return web.json_response({"name": detected_name, "price": price})
-
-async def handle_create_invoice(request: web.Request):
-    user = await get_auth_user(request)
-    if not user:
-        return web.json_response({"error": "Unauthorized"}, status=401)
-
-    try:
-        invoice_link = await bot.create_invoice_link(
-            title="AntiSub PRO 👑",
-            description="Безлимит подписок, парсер банковских SMS, Gold-тема и приоритетные напоминания навсегда.",
-            payload=f"pro_upgrade:{user['user_id']}",
-            currency="XTR",
-            prices=[types.LabeledPrice(label="AntiSub PRO (Навсегда)", amount=PRO_PRICE_STARS)]
-        )
-        return web.json_response({"invoice_link": invoice_link})
-    except Exception as e:
-        return web.json_response({"error": f"Ошибка создания счёта: {e}"}, status=500)
-
-@dp.pre_checkout_query()
-async def process_pre_checkout(pre_checkout_query: types.PreCheckoutQuery):
-    await bot.answer_pre_checkout_query(pre_checkout_query.id, ok=True)
-
-@dp.message(lambda message: message.successful_payment is not None)
-async def process_successful_payment(message: types.Message):
-    payload = message.successful_payment.invoice_payload
-    if payload.startswith("pro_upgrade:"):
-        uid = message.from_user.id
-        await get_or_create_user(uid, message.from_user.username or "", message.from_user.full_name or "")
-        async with aiosqlite.connect(DB_PATH) as db:
-            await db.execute("UPDATE users SET is_pro = 1 WHERE user_id = ?", (uid,))
-            await db.commit()
-        await message.answer(
-            "🎉 <b>Оплата прошла успешно!</b>\n\n"
-            "Статус <b>AntiSub PRO 👑</b> активирован навсегда. Откройте приложение, чтобы пользоваться безлимитом и SMS-сканером!",
-            parse_mode="HTML"
-        )
-from aiogram.filters import Command
-
-def get_main_keyboard() -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="📱 Открыть AntiSub", web_app=WebAppInfo(url=WEBAPP_URL))]
-    ])
 
 @dp.message(CommandStart())
 async def cmd_start(message: types.Message):
-    user = message.from_user
-    await get_or_create_user(user.id, user.username or "", user.full_name or "")
-    await message.answer(
-        f"👋 Привет, <b>{user.first_name}</b>!\n\n"
-        "<b>AntiSub</b> поможет взять под контроль все платные подписки и пробные периоды (Trial), "
-        "чтобы сервисы не списывали деньги втихую.\n\n"
-        "• Учёт трат за месяц и год\n"
-        "• Напоминания за 3 дня и 1 день до списания\n"
-        "• Копилка сэкономленных средств\n\n"
-        "Нажми кнопку ниже, чтобы открыть трекер 👇",
-        reply_markup=get_main_keyboard(),
-        parse_mode="HTML"
-    )
-
-@dp.message(Command("my"))
-async def cmd_my_subs(message: types.Message):
-    uid = message.from_user.id
-    await get_or_create_user(uid, message.from_user.username or "", message.from_user.full_name or "")
-    today = datetime.now(timezone.utc).date()
-
-    async with aiosqlite.connect(DB_PATH) as db:
-        async with db.execute(
-            "SELECT name, price, next_date, is_trial FROM subscriptions WHERE user_id = ? ORDER BY next_date ASC",
-            (uid,)
-        ) as cur:
-            rows = await cur.fetchall()
-
-    if not rows:
-        await message.answer(
-            "У тебя пока нет добавленных подписок. Открой приложение, чтобы добавить первую 👇",
-            reply_markup=get_main_keyboard()
-        )
-        return
-
-    lines = ["📋 <b>Твои активные подписки:</b>\n"]
-    total = 0.0
-    for name, price, next_date, is_trial in rows:
-        total += float(price)
+    user_id = message.from_user.id
+    first_name = message.from_user.first_name or "Пользователь"
+    args = message.text.split()
+    ref_id = None
+    if len(args) > 1 and args[1].startswith("ref_"):
         try:
-            nd = datetime.strptime(next_date, "%Y-%m-%d").date()
-            days_left = (nd - today).days
-            days_str = "сегодня!" if days_left <= 0 else f"через {days_left} дн."
+            candidate = int(args[1].replace("ref_", ""))
+            if candidate != user_id:
+                ref_id = candidate
         except ValueError:
-            days_str = next_date
-        trial_tag = " [TRIAL]" if is_trial else ""
-        lines.append(f"• <b>{name}</b>{trial_tag} — {price:g} ₽ ({days_str})")
-
-    lines.append(f"\n💸 <b>Итого в месяц:</b> {total:g} ₽")
-    await message.answer("\n".join(lines), reply_markup=get_main_keyboard(), parse_mode="HTML")
-
-@dp.message(Command("help"))
-async def cmd_help(message: types.Message):
-    await message.answer(
-        "ℹ️ <b>Справка по AntiSub</b>\n\n"
-        "/start — главное меню и запуск приложения\n"
-        "/my — список активных подписок в чате\n"
-        "/help — эта справка\n\n"
-        "Бот автоматически пришлёт уведомление за 3 дня и за 1 день до даты списания любой подписки.",
-        reply_markup=get_main_keyboard(),
-        parse_mode="HTML"
-    )
-@dp.message(Command("admin"))
-async def cmd_admin(message: types.Message):
-    if message.from_user.id != ADMIN_ID:
-        return
+            pass
 
     async with aiosqlite.connect(DB_PATH) as db:
-        async with db.execute("SELECT COUNT(*) FROM users") as cur:
-            total_users = (await cur.fetchone())[0]
-        async with db.execute("SELECT COUNT(*) FROM users WHERE is_pro = 1") as cur:
-            pro_users = (await cur.fetchone())[0]
-        async with db.execute("SELECT COUNT(*), COALESCE(SUM(price), 0) FROM subscriptions") as cur:
-            subs_count, subs_sum = await cur.fetchone()
-        async with db.execute("SELECT COALESCE(SUM(saved_total), 0) FROM users") as cur:
-            total_saved = (await cur.fetchone())[0]
-
-    await message.answer(
-        "🛠 <b>Админ-панель AntiSub</b>\n\n"
-        f"👥 Всего пользователей: <b>{total_users}</b>\n"
-        f"👑 PRO-пользователей: <b>{pro_users}</b>\n"
-        f"📋 Активных подписок: <b>{subs_count}</b> (на {subs_sum:,.0f} ₽/мес)\n"
-        f"💰 Сэкономлено юзерами: <b>{total_saved:,.0f} ₽</b>\n\n"
-        "<b>Команды:</b>\n"
-        "• <code>/send Текст рассылки</code> — отправить сообщение всем\n"
-        "• <code>/givepro 123456789</code> — выдать PRO навсегда\n"
-        "• <code>/givepro 123456789 0</code> — забрать PRO",
-        parse_mode="HTML"
-    )
-
-@dp.message(Command("givepro"))
-async def cmd_givepro(message: types.Message):
-    if message.from_user.id != ADMIN_ID:
-        return
-
-    parts = message.text.split()
-    if len(parts) < 2 or not parts[1].isdigit():
-        await message.answer("⚠️ Формат: <code>/givepro USER_ID</code> (или <code>/givepro USER_ID 0</code> для снятия)", parse_mode="HTML")
-        return
-
-    target_id = int(parts[1])
-    status = 0 if (len(parts) >= 3 and parts[2] == "0") else 1
-
-    await get_or_create_user(target_id)
-    async with aiosqlite.connect(DB_PATH) as db:
-        await db.execute("UPDATE users SET is_pro = ? WHERE user_id = ?", (status, target_id))
+        cursor = await db.execute("SELECT user_id FROM users WHERE user_id = ?", (user_id,))
+        exists = await cursor.fetchone()
+        await ensure_user(db, user_id, first_name)
+        if not exists and ref_id:
+            await db.execute("UPDATE users SET referrer_id = ? WHERE user_id = ?", (ref_id, user_id))
+            await db.execute("UPDATE users SET ref_count = ref_count + 1 WHERE user_id = ?", (ref_id,))
+            r_cur = await db.execute("SELECT ref_count, pro_until FROM users WHERE user_id = ?", (ref_id,))
+            r_row = await r_cur.fetchone()
+            if r_row:
+                new_count = r_row[0]
+                bonus_msg = ""
+                if new_count % 5 == 0:
+                    base_dt = datetime.fromisoformat(r_row[1]) if (r_row[1] and datetime.fromisoformat(r_row[1]) > datetime.now()) else datetime.now()
+                    new_pro = (base_dt + timedelta(days=5)).isoformat()
+                    await db.execute("UPDATE users SET pro_until = ? WHERE user_id = ?", (new_pro, ref_id))
+                    bonus_msg = "\n👑 Начислен бонус: **+5 дней статуса PRO**!"
+                try:
+                    await bot.send_message(ref_id, f"🎉 По твоей ссылке присоединился друг! Всего приглашено: **{new_count}**.{bonus_msg}", parse_mode="Markdown")
+                except Exception:
+                    pass
         await db.commit()
 
-    if status == 1:
-        await message.answer(f"✅ Пользователю <code>{target_id}</code> выдан статус <b>AntiSub PRO 👑</b>.", parse_mode="HTML")
-        try:
-            await bot.send_message(
-                target_id,
-                "🎁 Администратор активировал для вас <b>AntiSub PRO 👑</b> навсегда! Перезапустите приложение, чтобы открыть все функции.",
-                parse_mode="HTML"
-            )
-        except Exception:
-            pass
-    else:
-        await message.answer(f"ℹ️ У пользователя <code>{target_id}</code> снят статус PRO.", parse_mode="HTML")
-
-@dp.message(Command("send"))
-async def cmd_send_broadcast(message: types.Message):
-    if message.from_user.id != ADMIN_ID:
-        return
-
-    text = message.text.partition(" ")[2].strip()
-    if not text:
-        await message.answer("⚠️ Укажите текст рассылки после команды:\n<code>/send Привет! Обновили трекер подписок.</code>", parse_mode="HTML")
-        return
-
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="💳 Мои подписки", web_app=WebAppInfo(url=WEBAPP_URL))]
+    ])
+    await message.answer(
+        f"Привет, {first_name}! 👋\n\n"
+        "Знаешь, сколько денег тихо утекает с карты на забытые подписки и пробные периоды за год? Обычно от 15 000 до 40 000 ₽ 💸\n\n"
+        "Я помогу взять все автосписания под жесткий контроль:\n"
+        "• покажу реальную сумму трат в месяц и год\n"
+        "• напомню отключить пробный период до списания\n"
+        "• помогу навести порядок в регулярных платежах\n\n"
+        "Жми кнопку ниже и проверь свои подписки за 30 секунд 👇",
+        reply_markup=kb
+    )
+@dp.message(lambda m: m.text == "/admin" and m.from_user.id == ADMIN_ID)
+async def admin_panel(message: types.Message):
     async with aiosqlite.connect(DB_PATH) as db:
-        async with db.execute("SELECT user_id FROM users") as cur:
-            rows = await cur.fetchall()
+        u_cur = await db.execute("SELECT COUNT(*), SUM(ref_count), SUM(saved_month) FROM users")
+        u_row = await u_cur.fetchone()
+        s_cur = await db.execute("SELECT COUNT(*), SUM(price) FROM subscriptions")
+        s_row = await s_cur.fetchone()
+        p_cur = await db.execute("SELECT COUNT(*) FROM users WHERE pro_until > ?", (datetime.now().isoformat(),))
+        pro_users = (await p_cur.fetchone())[0] or 0
 
-    status_msg = await message.answer(f"⏳ Начинаю рассылку по {len(rows)} пользователям...")
-    sent = 0
-    failed = 0
-
-    for (uid,) in rows:
-        try:
-            await bot.send_message(uid, text, parse_mode="HTML")
-            sent += 1
-        except Exception:
-            failed += 1
-        await asyncio.sleep(0.05)
-
-    await status_msg.edit_text(
-        f"✅ <b>Рассылка завершена!</b>\n\n"
-        f"📨 Доставлено: <b>{sent}</b>\n"
-        f"🚫 Ошибок/блокировок: <b>{failed}</b>",
-        parse_mode="HTML"
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="🔄 Обновить статистику", callback_data="admin_refresh")],
+        [InlineKeyboardButton(text="🗑 Сбросить базу данных", callback_data="admin_reset_ask")]
+    ])
+    await message.answer(
+        "👑 **Админ-панель AntiSub**\n\n"
+        f"👥 Всего пользователей: **{u_row[0] or 0}**\n"
+        f"🤝 Пришли по рефералке: **{u_row[1] or 0}**\n"
+        f"👑 Активных PRO: **{pro_users}**\n"
+        f"💳 Добавлено подписок: **{s_row[0] or 0}** (на {(s_row[1] or 0) * 12:,.0f} ₽/год)\n"
+        f"💰 Сэкономлено людьми: **{(u_row[2] or 0) * 12:,.0f} ₽/год**\n\n"
+        "**Команды управления:**\n"
+        "• `/send Текст` — рассылка всем\n"
+        "• `/givepro ID дни` — выдать PRO (напр. `/givepro 123456 30`)",
+        parse_mode="Markdown",
+        reply_markup=kb
     )
 
-async def notification_worker():
-    while True:
+@dp.callback_query(lambda c: c.data in ["admin_refresh", "admin_reset_ask", "admin_reset_confirm"] and c.from_user.id == ADMIN_ID)
+async def admin_callbacks(call: types.CallbackQuery):
+    if call.data == "admin_reset_ask":
+        kb = InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="⚠️ ДА, УДАЛИТЬ ВСЮ БАЗУ", callback_data="admin_reset_confirm")],
+            [InlineKeyboardButton(text="❌ Отмена", callback_data="admin_refresh")]
+        ])
+        await call.message.edit_text("🚨 **Вы уверены?** Это безвозвратно удалит всех пользователей, подписки, рефералов и PRO-статусы!", parse_mode="Markdown", reply_markup=kb)
+        await call.answer()
+        return
+
+    if call.data == "admin_reset_confirm":
+        async with aiosqlite.connect(DB_PATH) as db:
+            await db.execute("DELETE FROM subscriptions")
+            await db.execute("DELETE FROM users")
+            await db.commit()
+        await call.answer("База данных полностью очищена!", show_alert=True)
+
+    async with aiosqlite.connect(DB_PATH) as db:
+        u_cur = await db.execute("SELECT COUNT(*), SUM(ref_count), SUM(saved_month) FROM users")
+        u_row = await u_cur.fetchone()
+        s_cur = await db.execute("SELECT COUNT(*), SUM(price) FROM subscriptions")
+        s_row = await s_cur.fetchone()
+        p_cur = await db.execute("SELECT COUNT(*) FROM users WHERE pro_until > ?", (datetime.now().isoformat(),))
+        pro_users = (await p_cur.fetchone())[0] or 0
+
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="🔄 Обновить статистику", callback_data="admin_refresh")],
+        [InlineKeyboardButton(text="🗑 Сбросить базу данных", callback_data="admin_reset_ask")]
+    ])
+    await call.message.edit_text(
+        "👑 **Админ-панель AntiSub**\n\n"
+        f"👥 Всего пользователей: **{u_row[0] or 0}**\n"
+        f"🤝 Пришли по рефералке: **{u_row[1] or 0}**\n"
+        f"👑 Активных PRO: **{pro_users}**\n"
+        f"💳 Добавлено подписок: **{s_row[0] or 0}** (на {(s_row[1] or 0) * 12:,.0f} ₽/год)\n"
+        f"💰 Сэкономлено людьми: **{(u_row[2] or 0) * 12:,.0f} ₽/год**\n\n"
+        "**Команды управления:**\n"
+        "• `/send Текст` — рассылка всем\n"
+        "• `/givepro ID дни` — выдать PRO (напр. `/givepro 123456 30`)",
+        parse_mode="Markdown",
+        reply_markup=kb
+    )
+    await call.answer("Обновлено")
+
+@dp.message(lambda m: m.text and m.text.startswith("/givepro ") and m.from_user.id == ADMIN_ID)
+async def admin_give_pro(message: types.Message):
+    parts = message.text.split()
+    if len(parts) != 3:
+        await message.answer("Формат: `/givepro ID_пользователя дни`", parse_mode="Markdown")
+        return
+    try:
+        target_id = int(parts[1])
+        days = int(parts[2])
+        new_until = (datetime.now() + timedelta(days=days)).isoformat()
+        async with aiosqlite.connect(DB_PATH) as db:
+            await ensure_user(db, target_id)
+            await db.execute("UPDATE users SET pro_until = ? WHERE user_id = ?", (new_until, target_id))
+            await db.commit()
+        await message.answer(f"✅ Пользователю `{target_id}` выдан статус **PRO на {days} дн.**", parse_mode="Markdown")
         try:
-            today = datetime.now(timezone.utc).date()
+            await bot.send_message(target_id, f"👑 Вам активирован статус **PRO на {days} дн.**! Обновите приложение, чтобы открыть все функции.", parse_mode="Markdown")
+        except Exception:
+            pass
+    except Exception as e:
+        await message.answer(f"Ошибка: {e}")
+
+@dp.message(lambda m: m.text and m.text.startswith("/send ") and m.from_user.id == ADMIN_ID)
+async def admin_broadcast(message: types.Message):
+    text = message.text[6:].strip()
+    if not text:
+        return
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="💳 Открыть мои подписки", web_app=WebAppInfo(url=WEBAPP_URL))]
+    ])
+    async with aiosqlite.connect(DB_PATH) as db:
+        cur = await db.execute("SELECT user_id FROM users")
+        users = await cur.fetchall()
+    sent, failed = 0, 0
+    for (uid,) in users:
+        try:
+            await bot.send_message(uid, text, reply_markup=kb)
+            sent += 1
+            await asyncio.sleep(0.05)
+        except Exception:
+            failed += 1
+    await message.answer(f"📢 **Рассылка завершена**\n✅ Доставлено: {sent}\n❌ Не доставлено: {failed}", parse_mode="Markdown")
+
+async def index_handler(request):
+    page = HTML_PAGE.replace("__BOT_USERNAME__", BOT_USERNAME_CACHE)
+    return web.Response(text=page, content_type="text/html")
+
+async def get_subs(request):
+    try:
+        user_id = int(request.query.get("user_id", 0))
+        first_name = request.query.get("name", "Пользователь")
+        if not user_id:
+            return web.json_response({"error": "No user_id"}, status=400)
+        async with aiosqlite.connect(DB_PATH) as db:
+            await ensure_user(db, user_id, first_name)
+            db.row_factory = aiosqlite.Row
+            u_cur = await db.execute("SELECT * FROM users WHERE user_id = ?", (user_id,))
+            u_row = await u_cur.fetchone()
+            group = u_row["family_group"]
+
+            cursor = await db.execute(
+                "SELECT s.* FROM subscriptions s JOIN users u ON s.user_id = u.user_id WHERE u.family_group = ? ORDER BY s.billing_day ASC",
+                (group,)
+            )
+            subs = [dict(row) for row in await cursor.fetchall()]
+
+            l_cur = await db.execute("SELECT first_name, saved_month FROM users WHERE saved_month > 0 ORDER BY saved_month DESC LIMIT 10")
+            leaders = [{"name": r["first_name"] or "Аноним", "saved": r["saved_month"] * 12} for r in await l_cur.fetchall()]
+
+            now_dt = datetime.now()
+            pro_days_left = 0
+            is_pro = False
+            if user_id == ADMIN_ID:
+                is_pro = True
+                pro_days_left = -1
+            elif u_row["pro_until"]:
+                until_dt = datetime.fromisoformat(u_row["pro_until"])
+                if until_dt > now_dt:
+                    is_pro = True
+                    pro_days_left = max(1, (until_dt - now_dt).days + 1)
+
+            return web.json_response({
+                "subscriptions": subs,
+                "saved_year": (u_row["saved_month"] or 0) * 12,
+                "referrals": u_row["ref_count"] or 0,
+                "is_pro": is_pro,
+                "pro_days_left": pro_days_left,
+                "family_code": u_row["family_code"],
+                "leaders": leaders
+            })
+    except Exception as e:
+        return web.json_response({"error": str(e)}, status=500)
+
+async def add_sub(request):
+    data = await request.json()
+    user_id = int(data["user_id"])
+    name = data["name"]
+    price = float(data["price"])
+    billing_day = int(data["billing_day"])
+    is_trial = int(data.get("is_trial", 0))
+
+    async with aiosqlite.connect(DB_PATH) as db:
+        await ensure_user(db, user_id)
+        await db.execute("INSERT INTO subscriptions (user_id, name, price, billing_day, is_trial) VALUES (?, ?, ?, ?, ?)", (user_id, name, price, billing_day, is_trial))
+        await db.commit()
+
+    msk_now = datetime.now(timezone(timedelta(hours=3)))
+    tomorrow_day = (msk_now + timedelta(days=1)).day
+    if billing_day == tomorrow_day:
+        prefix = "⚠️ ЗАВТРА ЗАКАНЧИВАЕТСЯ ПРОБНЫЙ ПЕРИОД!" if is_trial else "🔔 Напоминание о списании"
+        try:
+            await bot.send_message(user_id, f"{prefix}\n\nЗавтра ({tomorrow_day}-го числа) спишется {price} ₽ за **{name}**.", parse_mode="Markdown")
+        except Exception:
+            pass
+    return web.json_response({"status": "ok"})
+
+async def parse_sms_api(request):
+    data = await request.json()
+    user_id = int(data["user_id"])
+    text = data.get("text", "").lower()
+    known = [
+        ("яндекс", "Яндекс Плюс", 399), ("кинопоиск", "Кинопоиск", 399),
+        ("telegram", "Telegram Premium", 299), ("телеграм", "Telegram Premium", 299),
+        ("vk", "VK Музыка", 199), ("вк", "VK Музыка", 199),
+        ("сбер", "СберПрайм", 299), ("sber", "СберПрайм", 299),
+        ("tinkoff", "Т-Банк Pro", 299), ("т-банк", "Т-Банк Pro", 299),
+        ("ozon", "Ozon Premium", 199), ("озон", "Ozon Premium", 199),
+        ("ivi", "Иви", 399), ("иви", "Иви", 399), ("okko", "Okko", 399), ("окко", "Okko", 399),
+        ("wink", "Wink", 299), ("мтс", "МТС Premium", 249), ("mts", "МТС Premium", 249),
+        ("start", "START", 499), ("premier", "PREMIER", 299), ("литрес", "Литрес", 399),
+        ("авито", "Авито", 500), ("avito", "Авито", 500), ("spotify", "Spotify", 250),
+        ("apple", "iCloud+", 149), ("icloud", "iCloud+", 149), ("youtube", "YouTube Premium", 350)
+    ]
+    added = 0
+    today_day = datetime.now(timezone(timedelta(hours=3))).day
+    async with aiosqlite.connect(DB_PATH) as db:
+        await ensure_user(db, user_id)
+        for key, title, def_price in known:
+            if key in text:
+                m = re.search(rf"{key}[^\d]{{0,25}}(\d{{2,5}})", text)
+                price = float(m.group(1)) if m else float(def_price)
+                await db.execute("INSERT INTO subscriptions (user_id, name, price, billing_day, is_trial) VALUES (?, ?, ?, ?, 0)", (user_id, title, price, today_day))
+                added += 1
+        await db.commit()
+    return web.json_response({"status": "ok", "added": added})
+
+async def join_family_api(request):
+    data = await request.json()
+    user_id = int(data["user_id"])
+    code = data.get("code", "").strip().upper()
+    async with aiosqlite.connect(DB_PATH) as db:
+        cur = await db.execute("SELECT family_group FROM users WHERE family_code = ?", (code,))
+        row = await cur.fetchone()
+        if not row:
+            return web.json_response({"status": "not_found"}, status=404)
+        await db.execute("UPDATE users SET family_group = ? WHERE user_id = ?", (row[0], user_id))
+        await db.commit()
+    return web.json_response({"status": "ok"})
+
+async def delete_sub(request):
+    sub_id = int(request.match_info.get("id"))
+    user_id = int(request.query.get("user_id", 0))
+    saved_add = float(request.query.get("saved", 0))
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("DELETE FROM subscriptions WHERE id = ?", (sub_id,))
+        if user_id and saved_add > 0:
+            await db.execute("UPDATE users SET saved_month = saved_month + ? WHERE user_id = ?", (saved_add, user_id))
+        await db.commit()
+    return web.json_response({"status": "ok"})
+
+async def keep_alive():
+    last_notified_date = None
+    while True:
+        await asyncio.sleep(60)
+        if WEBAPP_URL.startswith("https://"):
+            try:
+                async with ClientSession() as session:
+                    await session.get(WEBAPP_URL)
+            except Exception:
+                pass
+        msk_now = datetime.now(timezone(timedelta(hours=3)))
+        today_str = msk_now.strftime("%Y-%m-%d")
+        if msk_now.hour == 10 and last_notified_date != today_str:
+            last_notified_date = today_str
+            tomorrow_day = (msk_now + timedelta(days=1)).day
             async with aiosqlite.connect(DB_PATH) as db:
-                async with db.execute(
-                    "SELECT id, user_id, name, price, next_date, is_trial, notified_3d, notified_1d FROM subscriptions"
-                ) as cur:
-                    rows = await cur.fetchall()
-
-                for sub_id, uid, name, price, next_date_str, is_trial, n3, n1 in rows:
-                    try:
-                        nd = datetime.strptime(next_date_str, "%Y-%m-%d").date()
-                    except ValueError:
-                        continue
-
-                    days_left = (nd - today).days
-
-                    if days_left == 3 and not n3:
+                db.row_factory = aiosqlite.Row
+                cursor = await db.execute("SELECT s.*, u.family_group FROM subscriptions s JOIN users u ON s.user_id = u.user_id WHERE s.billing_day = ?", (tomorrow_day,))
+                rows = await cursor.fetchall()
+                for row in rows:
+                    prefix = "⚠️ ЗАВТРА ЗАКАНЧИВАЕТСЯ ПРОБНЫЙ ПЕРИОД!" if row["is_trial"] else "🔔 Напоминание о списании"
+                    f_cur = await db.execute("SELECT user_id FROM users WHERE family_group = ?", (row["family_group"],))
+                    for f_user in await f_cur.fetchall():
                         try:
-                            tag = " (пробный период)" if is_trial else ""
-                            await bot.send_message(
-                                uid,
-                                f"⏳ <b>Напоминание AntiSub:</b> через <b>3 дня</b> ({next_date_str}) "
-                                f"запланировано списание <b>{price:g} ₽</b> за <b>{name}</b>{tag}.\n\n"
-                                "Если сервис больше не нужен — самое время отменить подписку!",
-                                parse_mode="HTML"
-                            )
-                            await db.execute("UPDATE subscriptions SET notified_3d = 1 WHERE id = ?", (sub_id,))
+                            await bot.send_message(f_user["user_id"], f"{prefix}\n\nЗавтра ({tomorrow_day}-го числа) спишется {row['price']} ₽ за **{row['name']}**.", parse_mode="Markdown")
                         except Exception:
                             pass
-
-                    elif days_left == 1 and not n1:
-                        try:
-                            tag = " ⚠️ <b>Заканчивается Trial!</b>" if is_trial else ""
-                            await bot.send_message(
-                                uid,
-                                f"🚨 <b>Завтра списание!</b> ({next_date_str}){tag}\n"
-                                f"Сервис: <b>{name}</b>\n"
-                                f"Сумма: <b>{price:g} ₽</b>\n\n"
-                                "Отмените подписку в настройках сервиса сегодня, чтобы не потерять деньги.",
-                                parse_mode="HTML"
-                            )
-                            await db.execute("UPDATE subscriptions SET notified_1d = 1 WHERE id = ?", (sub_id,))
-                        except Exception:
-                            pass
-
-                    elif days_left < 0:
-                        new_nd = (nd + timedelta(days=30)).strftime("%Y-%m-%d")
-                        await db.execute(
-                            "UPDATE subscriptions SET next_date = ?, notified_3d = 0, notified_1d = 0 WHERE id = ?",
-                            (new_nd, sub_id)
-                        )
-
-                await db.commit()
-        except Exception as e:
-            print(f"[Worker Error] {e}")
-
-        await asyncio.sleep(3600)
 
 async def main():
-    if not BOT_TOKEN:
-        raise RuntimeError("Не задана переменная окружения BOT_TOKEN!")
-
     await init_db()
-
     app = web.Application()
-    app.router.add_get("/", handle_index)
-    app.router.add_get("/api/state", handle_get_state)
-    app.router.add_post("/api/subs", handle_add_sub)
-    app.router.add_delete("/api/subs/{sub_id}", handle_delete_sub)
-    app.router.add_post("/api/parse_sms", handle_parse_sms)
-    app.router.add_post("/api/create_invoice", handle_create_invoice)
-
+    app.router.add_get("/", index_handler)
+    app.router.add_get("/api/subs", get_subs)
+    app.router.add_post("/api/subs", add_sub)
+    app.router.add_post("/api/parse_sms", parse_sms_api)
+    app.router.add_post("/api/join_family", join_family_api)
+    app.router.add_delete("/api/subs/{id}", delete_sub)
     runner = web.AppRunner(app)
     await runner.setup()
     site = web.TCPSite(runner, "0.0.0.0", PORT)
     await site.start()
-    print(f"WebApp server started on port {PORT}")
-
-    worker_task = asyncio.create_task(notification_worker())
-    await bot.delete_webhook(drop_pending_updates=True)
-    try:
-        await dp.start_polling(bot)
-    finally:
-        worker_task.cancel()
-        await runner.cleanup()
-        await bot.session.close()
+    asyncio.create_task(keep_alive())
+    await dp.start_polling(bot)
 
 if __name__ == "__main__":
     asyncio.run(main())
