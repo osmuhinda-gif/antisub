@@ -229,6 +229,8 @@ HTML_PAGE = """<!DOCTYPE html>
         var userId = 123456789;
         var userName = "Пользователь";
         var currentYearSum = 0;
+        var currentSubCount = 0;
+        var hasUnlimitedSubs = false;
 
         try {
             if (window.Telegram && window.Telegram.WebApp) {
@@ -291,6 +293,10 @@ HTML_PAGE = """<!DOCTYPE html>
         }
 
         async function parseSms() {
+                if (!hasUnlimitedSubs && currentSubCount >= 3) {
+                alert('Массовое добавление из SMS при лимите 3 подписки доступно только со статусом PRO.');
+                return;
+            } 
             var txt = document.getElementById('smsText').value.trim();
             if (!txt) return;
             var res = await fetch('/api/parse_sms', {
@@ -422,6 +428,8 @@ HTML_PAGE = """<!DOCTYPE html>
 
                 var refs = data.referrals || 0;
                 var isPro = data.is_pro || false;
+                currentSubCount = data.subscriptions ? data.subscriptions.length : 0;
+                hasUnlimitedSubs = isPro;
                 document.getElementById('refCountText').innerText = refs;
                 document.getElementById('familyCodeDisplay').innerText = data.family_code || '—';
 
@@ -465,6 +473,12 @@ HTML_PAGE = """<!DOCTYPE html>
             }
         }
         async function addSubscription() {
+                if (!hasUnlimitedSubs && currentSubCount >= 3) {
+                if (confirm('На бесплатном тарифе можно добавить до 3 подписок.\n\nАктивируйте статус PRO (или пригласите 5 друзей для получения PRO бесплатно), чтобы добавить неограниченное количество подписок! Перейти в раздел «Друзья»?')) {
+                    switchTab('ref');
+                }
+                return;
+            }
             var name = document.getElementById('name').value.trim();
             var price = parseFloat(document.getElementById('price').value);
             var billing_day = parseInt(document.getElementById('day').value);
