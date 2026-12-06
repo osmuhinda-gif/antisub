@@ -5,11 +5,12 @@ import secrets
 from datetime import datetime, timezone, timedelta
 import aiosqlite
 from aiohttp import web, ClientSession
-from aiogram import Bot, Dispatcher, types
+from aiogram import Bot, Dispatcher, types, F
 from aiogram.filters import CommandStart
-from aiogram.types import WebAppInfo, InlineKeyboardMarkup, InlineKeyboardButton
+from aiogram.types import WebAppInfo, InlineKeyboardMarkup, InlineKeyboardButton, LabeledPrice, PreCheckoutQuery
 
 BOT_TOKEN = os.getenv("BOT_TOKEN")
+PAYMENT_TOKEN = os.getenv("PAYMENT_TOKEN", "")
 WEBAPP_URL = os.getenv("RENDER_EXTERNAL_URL", "https://example.com")
 PORT = int(os.getenv("PORT", 8080))
 DB_PATH = "subscriptions.db"
@@ -39,7 +40,7 @@ HTML_PAGE = """<!DOCTYPE html>
             --bg: #0f172a; --secondary-bg: #1e293b; --text: #f8fafc; --hint: #94a3b8; --btn: #f59e0b; --btn-text: #000000;
         }
         * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
-        body { background: var(--bg); color: var(--text); margin: 0; padding: 14px 14px 74px; }
+        body { background: var(--bg); color: var(--text); margin: 0; padding: 14px 14px 76px; }
         .top-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
         .rank-badge { background: var(--secondary-bg); padding: 5px 10px; border-radius: 20px; font-size: 12px; font-weight: 700; }
         .pro-pill { background: linear-gradient(135deg, #f59e0b, #d97706); color: #fff; padding: 5px 10px; border-radius: 20px; font-size: 12px; font-weight: 700; }
@@ -95,11 +96,17 @@ HTML_PAGE = """<!DOCTYPE html>
         .badge-trial { background: #ef4444; color: #fff; font-size: 10px; padding: 2px 6px; border-radius: 6px; font-weight: bold; }
         .price { font-weight: 700; font-size: 15px; }
         .del-btn { background: rgba(239, 68, 68, 0.15); color: #ef4444; border: none; width: 28px; height: 28px; border-radius: 8px; cursor: pointer; font-weight: bold; }
+        .plan-card {
+            background: var(--bg); border: 1.5px solid rgba(128,128,128,0.25);
+            padding: 14px; border-radius: 12px; display: flex; justify-content: space-between; align-items: center;
+        }
+        .plan-card.best { border-color: #f59e0b; background: rgba(245, 158, 11, 0.08); }
+        .plan-badge { background: #f59e0b; color: #000; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 6px; }
         .tab-bar {
             position: fixed; bottom: 0; left: 0; right: 0; background: var(--secondary-bg);
             display: flex; border-top: 1px solid rgba(128,128,128,0.15); padding: 6px 0; z-index: 100;
         }
-        .tab-btn { flex: 1; background: none; border: none; color: var(--hint); font-size: 11px; font-weight: 600; padding: 6px 0; cursor: pointer; }
+        .tab-btn { flex: 1; background: none; border: none; color: var(--hint); font-size: 10px; font-weight: 600; padding: 6px 0; cursor: pointer; }
         .tab-btn.active { color: var(--btn); }
         .screen { display: none; }
         .screen.active { display: block; }
@@ -161,68 +168,112 @@ HTML_PAGE = """<!DOCTYPE html>
         <h3 style="margin: 0 0 10px; font-size: 16px;">Мои активные подписки</h3>
         <div class="sub-list" id="subList"></div>
     </div>
-    <div id="screen-hacks" class="screen">
+    <div id="screen-analytics" class="screen">
         <div id="hacksLocked" class="lock-overlay">
-            <h3>🔒 Раздел закрыт</h3>
-            <p style="font-size: 13px; color: var(--hint);">Пригласите всего <b>1 друга</b> по своей ссылке (или активируйте PRO), чтобы открыть умный анализ трат и секреты экономии до 50% на подписках.</p>
-            <button class="primary" onclick="switchTab('ref')">Пригласить 1 друга</button>
+            <h3>🔒 Раздел «Анализ» доступен на PRO</h3>
+            <p style="font-size: 13px; color: var(--hint);">Активируйте тариф PRO, чтобы увидеть сколько рабочих часов стоят ваши подписки, и откройте 5 рабочих схем экономии.</p>
+            <button class="primary" onclick="switchTab('pro')">👑 Открыть PRO</button>
         </div>
         <div id="hacksContent" style="display: none;">
             <div class="box">
-                <h3 style="margin: 0; font-size: 16px;">📊 Умный анализ твоих трат</h3>
-                <p id="workHoursText" style="margin: 0; font-size: 13px; color: var(--hint);"></p>
+                <h3 style="margin: 0 0 6px;">⏳ Цена в рабочем времени</h3>
+                <p id="workHoursText" style="margin: 0; font-size: 14px; line-height: 1.5;"></p>
             </div>
             <div class="box">
-                <h3 style="margin: 0 0 6px; font-size: 16px;">💡 Как платить за подписки в 2 раза меньше</h3>
-                <div class="hack-item"><b>1. Семейные тарифы на 4-х</b><br><span style="font-size: 13px; color: var(--hint);">Яндекс Плюс, СберПрайм и Spotify позволяют добавить до 3–5 аккаунтов. Скидывайтесь с друзьями и платите 80 ₽ вместо 399 ₽.</span></div>
-                <div class="hack-item"><b>2. Оплата бонусами и кешбэком</b><br><span style="font-size: 13px; color: var(--hint);">В Т-Банке, Сбере и Альфе раз в месяц выпадает категория повышенного кешбэка на онлайн-сервисы и маркетплейсы (до 100% на первый месяц).</span></div>
-                <div class="hack-item"><b>3. Кнопка «Хочу отменить»</b><br><span style="font-size: 13px; color: var(--hint);">При попытке отменить Иви, Okko или Яндекс Плюс в личном кабинете сервис часто предлагает скидку 50% на следующие 3 месяца, чтобы удержать вас.</span></div>
+                <h3 style="margin: 0 0 8px;">💡 5 способов платить меньше</h3>
+                <div class="hack-item"><b>1. Отменяйте триал сразу после активации</b><br><span style="font-size: 13px; color: var(--hint);">Доступ обычно сохраняется до конца пробного периода, зато списание не произойдёт.</span></div>
+                <div class="hack-item"><b>2. Переходите на годовую оплату</b><br><span style="font-size: 13px; color: var(--hint);">Экономит в среднем 15–25% годового бюджета.</span></div>
+                <div class="hack-item"><b>3. Делите семейные тарифы</b><br><span style="font-size: 13px; color: var(--hint);">Вместо 3–4 отдельных аккаунтов используйте один семейный.</span></div>
+                <div class="hack-item"><b>4. Проверяйте списания в Apple ID / Google Play</b><br><span style="font-size: 13px; color: var(--hint);">Часть подписок оформлена через магазин приложений и не видна в кабинете сервиса.</span></div>
+                <div class="hack-item"><b>5. Правило 1 месяца без подписки</b><br><span style="font-size: 13px; color: var(--hint);">Если за 30 дней сервис ни разу не открывался — смело отключайте.</span></div>
             </div>
         </div>
     </div>
 
     <div id="screen-family" class="screen">
         <div id="familyLocked" class="lock-overlay">
-            <h3>👨‍👩‍👧 Семейный бюджет закрыт</h3>
-            <p style="font-size: 13px; color: var(--hint);">Пригласите <b>3 друзей</b> (или получите PRO), чтобы объединить список подписок с партнером и получать общие пуши.</p>
-            <button class="primary" onclick="switchTab('ref')">Перейти к приглашениям</button>
+            <h3>🔒 Семейный доступ на PRO</h3>
+            <p style="font-size: 13px; color: var(--hint);">Подключите PRO, чтобы делиться списком подписок с близкими и видеть общие списания в одном месте.</p>
+            <button class="primary" onclick="switchTab('pro')">👑 Открыть PRO</button>
         </div>
         <div id="familyContent" style="display: none;">
             <div class="box">
-                <h3 style="margin: 0; font-size: 16px;">👨‍👩‍👧 Общий список подписок</h3>
-                <p style="margin: 0; font-size: 13px; color: var(--hint);">Отправьте этот код партнеру, чтобы вести общие траты вместе:</p>
-                <div id="familyCodeDisplay" style="font-size: 20px; font-weight: 800; text-align: center; padding: 10px; background: var(--bg); border-radius: 10px;">—</div>
-                <div class="row">
-                    <input type="text" id="joinCodeInput" placeholder="Введите код партнера">
-                    <button class="primary" onclick="joinFamily()" style="white-space: nowrap;">Войти</button>
-                </div>
+                <h3 style="margin: 0 0 6px;">👨‍👩‍👧 Ваш семейный код</h3>
+                <p style="font-size: 13px; color: var(--hint); margin: 0 0 8px;">Сообщите этот код близким, чтобы подключить их к вашему списку:</p>
+                <div id="familyCodeDisplay" style="font-size: 20px; font-weight: 800; letter-spacing: 2px; background: var(--bg); padding: 10px; border-radius: 10px; text-align: center;">—</div>
+            </div>
+            <div class="box">
+                <h3 style="margin: 0 0 6px;">🔗 Подключиться к семье</h3>
+                <input type="text" id="joinCodeInput" placeholder="Введите код семьи (например: FAM123)">
+                <button class="primary" onclick="joinFamily()">Подключиться</button>
             </div>
         </div>
     </div>
 
     <div id="screen-ref" class="screen">
-        <div class="box">
-            <h3 style="margin: 0; font-size: 16px;">🎁 Приглашай друзей — забирай бонусы</h3>
-            <p style="margin: 0; font-size: 13px; color: var(--hint);">Приглашено друзей: <b id="refCountText" style="color: var(--text);">0</b></p>
-            <div style="font-size: 12px; line-height: 1.6;">
-                • <b>1 друг:</b> Умный анализ + Лайфхаки экономии 50%<br>
-                • <b>3 друга:</b> Семейный доступ + Темная тема<br>
-                • <b>Каждые 5 друзей (5, 10, 15...):</b> +5 дней статуса <b>PRO</b>!
-            </div>
-            <button class="primary" onclick="inviteFriend()">📩 Отправить приглашение другу</button>
+        <div class="box" style="text-align: center;">
+            <h3 style="margin: 0 0 6px;">👥 Приглашайте друзей</h3>
+            <p style="font-size: 13px; color: var(--hint); margin: 0 0 10px;">Приглашено друзей: <b id="refCountText">0</b></p>
+            <p style="font-size: 12px; color: var(--hint); margin: 0 0 10px;">За каждых 5 приглашённых друзей дарим +5 дней PRO бесплатно!</p>
+            <button class="primary" onclick="inviteFriend()">📨 Поделиться реферальной ссылкой</button>
         </div>
         <div class="box">
-            <h3 style="margin: 0 0 6px; font-size: 16px;">🏆 Топ-10 экономных участников</h3>
-            <div id="leaderboardList" style="font-size: 13px; display: flex; flex-direction: column; gap: 6px;"></div>
+            <h3 style="margin: 0 0 8px;">🏆 Топ экономии</h3>
+            <div id="leaderboardList" style="display: flex; flex-direction: column; gap: 8px; font-size: 14px;"></div>
+        </div>
+    </div>
+    <div id="screen-pro" class="screen">
+        <div class="box" style="text-align: center;">
+            <h2 style="margin: 0 0 4px;">👑 AntiSub PRO</h2>
+            <p style="font-size: 13px; color: var(--hint); margin: 0;">Полный контроль над всеми подписками без ограничений</p>
+        </div>
+
+        <div class="box" style="font-size: 13px; line-height: 1.6;">
+            <b>Что открывает PRO:</b>
+            <div>✅ Безлимитное количество подписок (на FREE — до 3)</div>
+            <div>✅ Умный парсер подписок из SMS и выписки банка</div>
+            <div>✅ Раздел «Анализ» и 5 схем экономии до 50%</div>
+            <div>✅ Семейный доступ и эксклюзивная золотая тема</div>
+        </div>
+
+        <div class="box">
+            <div class="plan-card">
+                <div>
+                    <div style="font-weight: 700; font-size: 15px;">1 месяц</div>
+                    <div style="font-size: 12px; color: var(--hint);">Базовый доступ ко всем функциям</div>
+                </div>
+                <button class="primary" onclick="buyPro('month')" style="padding: 9px 14px; font-size: 13px;">249 ₽</button>
+            </div>
+
+            <div class="plan-card best">
+                <div>
+                    <div style="display: flex; align-items: center; gap: 6px;">
+                        <span style="font-weight: 700; font-size: 15px;">1 год</span>
+                        <span class="plan-badge">ВЫГОДА 33%</span>
+                    </div>
+                    <div style="font-size: 12px; color: var(--hint);">Всего 166 ₽ в месяц</div>
+                </div>
+                <button class="primary" onclick="buyPro('year')" style="padding: 9px 14px; font-size: 13px;">2 000 ₽</button>
+            </div>
+
+            <div class="plan-card">
+                <div>
+                    <div style="font-weight: 700; font-size: 15px;">Навсегда</div>
+                    <div style="font-size: 12px; color: var(--hint);">Один платёж — пожизненный доступ</div>
+                </div>
+                <button class="primary" onclick="buyPro('forever')" style="padding: 9px 14px; font-size: 13px;">4 990 ₽</button>
+            </div>
         </div>
     </div>
 
     <div class="tab-bar">
         <button class="tab-btn active" id="tab-subs" onclick="switchTab('subs')">💳 Подписки</button>
-        <button class="tab-btn" id="tab-hacks" onclick="switchTab('hacks')">💡 Анализ</button>
+        <button class="tab-btn" id="tab-analytics" onclick="switchTab('analytics')">📊 Анализ</button>
         <button class="tab-btn" id="tab-family" onclick="switchTab('family')">👨‍👩‍👧 Семья</button>
-        <button class="tab-btn" id="tab-ref" onclick="switchTab('ref')">🎁 Друзья</button>
+        <button class="tab-btn" id="tab-ref" onclick="switchTab('ref')">👥 Друзья</button>
+        <button class="tab-btn" id="tab-pro" onclick="switchTab('pro')">👑 PRO</button>
     </div>
+
     <script>
         var botUsername = "__BOT_USERNAME__";
         var userId = 123456789;
@@ -292,8 +343,10 @@ HTML_PAGE = """<!DOCTYPE html>
         }
 
         async function parseSms() {
-            if (!hasUnlimitedSubs && currentSubCount >= 3) {
-                alert('На бесплатном тарифе доступно до 3 подписок. Массовое добавление из SMS открывается со статусом PRO.');
+            if (!hasUnlimitedSubs) {
+                if (confirm('Массовое добавление подписок из SMS доступно только на тарифе PRO.\n\nОткрыть вкладку PRO?')) {
+                    switchTab('pro');
+                }
                 return;
             }
             var txt = document.getElementById('smsText').value.trim();
@@ -308,6 +361,26 @@ HTML_PAGE = """<!DOCTYPE html>
             document.getElementById('smsText').value = '';
             document.getElementById('smsBox').style.display = 'none';
             loadSubscriptions();
+        }
+        async function buyPro(plan) {
+            try {
+                var res = await fetch('/api/buy_pro', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ user_id: userId, user_name: userName, plan: plan })
+                });
+                var data = await res.json();
+                if (data.status === 'invoice_sent') {
+                    alert('Счёт на оплату отправлен вам в чат с ботом! Закройте окно приложения, чтобы оплатить картой или по СБП.');
+                    if (window.Telegram && window.Telegram.WebApp) window.Telegram.WebApp.close();
+                } else if (data.status === 'request_sent') {
+                    alert('Заявка на подключение PRO отправлена администратору! Ссылка на оплату придёт вам в личные сообщения от бота.');
+                } else {
+                    alert('Не удалось создать платёж. Попробуйте позже.');
+                }
+            } catch (err) {
+                alert('Ошибка оплаты: ' + err.message);
+            }
         }
 
         function getManageUrl(name) {
@@ -343,6 +416,7 @@ HTML_PAGE = """<!DOCTYPE html>
                 window.open(url, '_blank');
             }
         }
+
         function shareStats() {
             var shareText = 'Оказывается, я трачу на подписки ' + currentYearSum.toLocaleString('ru-RU') + ' ₽ в год 😱 А сколько сливаешь ты? Посчитай за 30 секунд:';
             var botLink = 'https://t.me' + botUsername + '?start=ref_' + userId;
@@ -385,7 +459,6 @@ HTML_PAGE = """<!DOCTYPE html>
                 alert('Код не найден. Проверьте правильность ввода.');
             }
         }
-
         async function loadSubscriptions() {
             try {
                 var res = await fetch('/api/subs?user_id=' + userId + '&name=' + encodeURIComponent(userName));
@@ -413,6 +486,7 @@ HTML_PAGE = """<!DOCTYPE html>
                         list.innerHTML += '<div class="sub-item"><div style="display: flex; justify-content: space-between; align-items: center;"><div class="sub-info"><h4>' + sub.name + ' ' + badge + '</h4><span>Списание ' + sub.billing_day + '-го числа</span></div><span class="price">' + sub.price + ' ₽</span></div><div style="display: flex; justify-content: flex-end; align-items: center; gap: 8px; border-top: 1px solid rgba(128,128,128,0.12); padding-top: 8px;"><button data-name="' + cleanName + '" onclick="manageSubscription(this)" style="background: rgba(37, 99, 235, 0.12); color: var(--btn); border: none; padding: 6px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer;">Управлять ↗</button><button class="del-btn" onclick="deleteSubscription(' + sub.id + ', ' + sub.price + ')">✕</button></div></div>';
                     }
                 }
+
                 currentYearSum = monthSum * 12;
                 document.getElementById('totalMonth').innerText = monthSum.toLocaleString('ru-RU') + ' ₽';
                 document.getElementById('totalYear').innerText = 'В год уходит: ' + currentYearSum.toLocaleString('ru-RU') + ' ₽';
@@ -446,18 +520,14 @@ HTML_PAGE = """<!DOCTYPE html>
                 else if (refs >= 1) document.getElementById('userRank').innerText = '🛡 Спасатель бюджета';
                 else document.getElementById('userRank').innerText = '🌱 Новичок';
 
-                if (refs >= 3 || isPro) {
+                if (isPro) {
                     document.getElementById('themeToggleBtn').style.display = 'inline-block';
                     var savedTheme = localStorage.getItem('antisub_theme');
                     if (savedTheme !== 'light') document.body.classList.add('gold-theme');
-                }
-                if (refs >= 1 || isPro) {
                     document.getElementById('hacksLocked').style.display = 'none';
                     document.getElementById('hacksContent').style.display = 'block';
                     var hours = Math.round(currentYearSum / 500);
                     document.getElementById('workHoursText').innerText = 'Твои подписки стоят ' + currentYearSum.toLocaleString('ru-RU') + ' ₽ в год — это примерно ' + hours + ' часов (или ' + Math.ceil(hours / 8) + ' рабочих дней) твоей жизни.';
-                }
-                if (refs >= 3 || isPro) {
                     document.getElementById('familyLocked').style.display = 'none';
                     document.getElementById('familyContent').style.display = 'block';
                 }
@@ -472,11 +542,10 @@ HTML_PAGE = """<!DOCTYPE html>
                 alert('Ошибка загрузки: ' + err.message);
             }
         }
-
         async function addSubscription() {
             if (!hasUnlimitedSubs && currentSubCount >= 3) {
-                if (confirm('На бесплатном тарифе можно добавить до 3 подписок.\n\nАктивируйте статус PRO (или пригласите 5 друзей для получения PRO бесплатно), чтобы добавить неограниченное количество подписок! Перейти в раздел «Друзья»?')) {
-                    switchTab('ref');
+                if (confirm('На бесплатном тарифе можно добавить до 3 подписок.\n\nАктивируйте тариф PRO (или пригласите 5 друзей для получения PRO бесплатно), чтобы добавить неограниченное количество подписок! Перейти во вкладку «PRO»?')) {
+                    switchTab('pro');
                 }
                 return;
             }
@@ -590,6 +659,44 @@ async def cmd_start(message: types.Message):
         "Жми кнопку ниже и проверь свои подписки за 30 секунд 👇",
         reply_markup=kb
     )
+@dp.pre_checkout_query()
+async def process_pre_checkout(query: PreCheckoutQuery):
+    await query.answer(ok=True)
+
+@dp.message(F.successful_payment)
+async def process_successful_payment(message: types.Message):
+    payload = message.successful_payment.invoice_payload
+    user_id = message.from_user.id
+    days_map = {"pro_month": (30, "1 месяц"), "pro_year": (365, "1 год"), "pro_forever": (36500, "Навсегда")}
+    days, label = days_map.get(payload, (30, "1 месяц"))
+
+    async with aiosqlite.connect(DB_PATH) as db:
+        await ensure_user(db, user_id)
+        cur = await db.execute("SELECT pro_until FROM users WHERE user_id = ?", (user_id,))
+        row = await cur.fetchone()
+        base_dt = datetime.now()
+        if row and row[0]:
+            try:
+                old_dt = datetime.fromisoformat(row[0])
+                if old_dt > base_dt:
+                    base_dt = old_dt
+            except Exception:
+                pass
+        new_until = (base_dt + timedelta(days=days)).isoformat()
+        await db.execute("UPDATE users SET pro_until = ? WHERE user_id = ?", (new_until, user_id))
+        await db.commit()
+
+    await message.answer(
+        f"🎉 **Оплата прошла успешно!**\n\n"
+        f"Вам активирован тариф **👑 AntiSub PRO ({label})**.\n"
+        f"Откройте или обновите приложение — все ограничения сняты!",
+        parse_mode="Markdown"
+    )
+    try:
+        await bot.send_message(ADMIN_ID, f"💰 **Новая оплата PRO!**\nПользователь: `{user_id}`\nТариф: **{label}** ({message.successful_payment.total_amount // 100} ₽)", parse_mode="Markdown")
+    except Exception:
+        pass
+
 @dp.message(lambda m: m.text == "/admin" and m.from_user.id == ADMIN_ID)
 async def admin_panel(message: types.Message):
     async with aiosqlite.connect(DB_PATH) as db:
@@ -617,7 +724,6 @@ async def admin_panel(message: types.Message):
         parse_mode="Markdown",
         reply_markup=kb
     )
-
 @dp.callback_query(lambda c: c.data in ["admin_refresh", "admin_reset_ask", "admin_reset_confirm"] and c.from_user.id == ADMIN_ID)
 async def admin_callbacks(call: types.CallbackQuery):
     if call.data == "admin_reset_ask":
@@ -705,6 +811,46 @@ async def admin_broadcast(message: types.Message):
         except Exception:
             failed += 1
     await message.answer(f"📢 **Рассылка завершена**\n✅ Доставлено: {sent}\n❌ Не доставлено: {failed}", parse_mode="Markdown")
+
+async def buy_pro_api(request):
+    data = await request.json()
+    user_id = int(data["user_id"])
+    user_name = data.get("user_name", "Пользователь")
+    plan = data.get("plan", "month")
+    plans = {
+        "month": ("AntiSub PRO — 1 месяц", "Безлимит подписок, парсер SMS, анализ и семейный доступ на 30 дней", 24900, "pro_month", 30, "249 ₽ (1 мес)"),
+        "year": ("AntiSub PRO — 1 год", "Безлимит подписок, парсер SMS, анализ и семейный доступ на 365 дней", 200000, "pro_year", 365, "2 000 ₽ (1 год)"),
+        "forever": ("AntiSub PRO — Навсегда", "Пожизненный доступ ко всем функциям AntiSub PRO без ограничений", 499000, "pro_forever", 36500, "4 990 ₽ (Навсегда)")
+    }
+    title, desc, amount, payload, days, text_label = plans.get(plan, plans["month"])
+
+    if PAYMENT_TOKEN:
+        try:
+            await bot.send_invoice(
+                chat_id=user_id,
+                title=title,
+                description=desc,
+                payload=payload,
+                provider_token=PAYMENT_TOKEN,
+                currency="RUB",
+                prices=[LabeledPrice(label=title, amount=amount)]
+            )
+            return web.json_response({"status": "invoice_sent"})
+        except Exception:
+            pass
+
+    try:
+        await bot.send_message(
+            ADMIN_ID,
+            f"💳 **Заявка на покупку PRO**\n"
+            f"Пользователь: {user_name} (`{user_id}`)\n"
+            f"Тариф: **{text_label}**\n\n"
+            f"Выдать после оплаты:\n`/givepro {user_id} {days}`",
+            parse_mode="Markdown"
+        )
+        return web.json_response({"status": "request_sent"})
+    except Exception:
+        return web.json_response({"status": "error"}, status=500)
 async def index_handler(request):
     page = HTML_PAGE.replace("__BOT_USERNAME__", BOT_USERNAME_CACHE)
     return web.Response(text=page, content_type="text/html")
@@ -868,6 +1014,7 @@ async def main():
     app.router.add_post("/api/subs", add_sub)
     app.router.add_post("/api/parse_sms", parse_sms_api)
     app.router.add_post("/api/join_family", join_family_api)
+    app.router.add_post("/api/buy_pro", buy_pro_api)
     app.router.add_delete("/api/subs/{id}", delete_sub)
     runner = web.AppRunner(app)
     await runner.setup()
