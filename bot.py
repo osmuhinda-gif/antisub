@@ -17,6 +17,7 @@ BOT_USERNAME_CACHE = "antisub_app_bot"
 ADMIN_ID = 7212266417
 
 def _pg_sql(sql: str) -> str:
+    sql = sql.replace("user_id INTEGER", "user_id BIGINT").replace("referrer_id INTEGER", "referrer_id BIGINT")
     sql = sql.replace("INTEGER PRIMARY KEY AUTOINCREMENT", "SERIAL PRIMARY KEY")
     idx = 0
     while "?" in sql:
