@@ -341,9 +341,6 @@ HTML_PAGE = """<!DOCTYPE html>
         <button class="tab-btn" id="tab-pro" onclick="switchTab('pro')">👑 PRO</button>
     </div>
     <script>
-        window.onerror = function(msg, url, line) {
-        alert("Ошибка JS: " + msg + " (строка " + line + ")");
-    };
         
         var botUsername = "__BOT_USERNAME__";
         var userId = 123456789;
@@ -524,26 +521,24 @@ if (p.get('uid')) userId = parseInt(p.get('uid'));
             }
         }
 
-        function shareStats() {
-            var sumStr = currentYearSum.toLocaleString('ru-RU');
-            var txt = 'Я трачу на подписки ' + sumStr + ' ₽ в год 😱 А сколько ты?';
-            var link = 'https://t.me' + botUsername + '?start=ref_' + userId;
-            var u = 'https://t.me' + encodeURIComponent(link);
-            u += '&text=' + encodeURIComponent(txt);
-            var tg = window.Telegram && window.Telegram.WebApp;
-            if (tg) tg.openTelegramLink(u);
-            else window.open(u, '_blank');
-        }
+     function shareStats() {
+         var sumStr = currentYearSum.toLocaleString('ru-RU');
+         var txt = 'Я трачу на подписки ' + sumStr + ' ₽ в год 😱 А сколько ты?';
+         var link = 'https://t.me' + botUsername + '?start=ref_' + userId;
+         var u = 'https://t.me/share/url?url=' + encodeURIComponent(link) + '&text=' + encodeURIComponent(txt); 
+         var tg = window.Telegram && window.Telegram.WebApp;
+         if (tg) tg.openTelegramLink(u);
+         else window.open(u, '_blank');
+     }
 
-        function inviteFriend() {
-            var txt = 'Трекер подписок в Telegram — напоминает отключить триал!';
-            var link = 'https://t.me' + botUsername + '?start=ref_' + userId;
-            var u = 'https://t.me' + encodeURIComponent(link);
-            u += '&text=' + encodeURIComponent(txt);
-            var tg = window.Telegram && window.Telegram.WebApp;
-            if (tg) tg.openTelegramLink(u);
-            else window.open(u, '_blank');
-        }
+     function inviteFriend() {
+         var txt = 'Трекер подписок в Telegram — напоминает отключить триал!';
+         var link = 'https://t.me' + botUsername + '?start=ref_' + userId;
+         var u = 'https://t.me/share/url?url=' + encodeURIComponent(link) + '&text=' + encodeURIComponent(txt);
+         var tg = window.Telegram && window.Telegram.WebApp;
+         if (tg) tg.openTelegramLink(u);
+         else window.open(u, '_blank');
+     }
 
         function toggleTheme() {
             if (document.body.classList.contains('gold-theme')) {
