@@ -667,7 +667,7 @@ if (p.get('uid')) userId = parseInt(p.get('uid'));
         }
         async function addSubscription() {
             if (!hasUnlimitedSubs && currentSubCount >= 3) {
-                if (confirm('На FREE доступно до 3 подписок.\n\nОткрыть вкладку PRO для безлимита?')) {
+                if (confirm('На FREE доступно до 3 подписок. Открыть вкладку PRO для безлимита?')) {
                     switchTab('pro');
                 }
                 return;
