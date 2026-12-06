@@ -203,8 +203,12 @@ HTML_PAGE = """<!DOCTYPE html>
             <input type="text" id="name" placeholder="Название (например: Яндекс Плюс)">
             <div class="row">
                 <input type="number" id="price" placeholder="Цена (₽)">
-                <input type="number" id="day" min="1" max="31" placeholder="День (1-31)">
+                <div style="width: 100%;">
+                    <input type="number" id="day" min="1" max="31" placeholder="День списания">
+                    <div style="font-size: 11px; color: var(--hint); margin-top: 3px; padding-left: 4px;">число месяца (1–31)</div>
+                </div>
             </div>
+            
             <label class="checkbox-row">
                 <input type="checkbox" id="isTrial">
                 Это пробный период (напомнить жестче!)
@@ -343,6 +347,8 @@ HTML_PAGE = """<!DOCTYPE html>
         var currentYearSum = 0;
         var currentSubCount = 0;
         var hasUnlimitedSubs = false;
+        var p = new URLSearchParams(window.location.search);
+if (p.get('uid')) userId = parseInt(p.get('uid'));
 
         try {
             var tg = window.Telegram && window.Telegram.WebApp;
@@ -788,7 +794,8 @@ async def cmd_start(message: types.Message):
         await db.commit()
 
     kb = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="💳 Мои подписки", web_app=WebAppInfo(url=WEBAPP_URL))]
+        [InlineKeyboardButton(text="💳 Мои подписки", web_app=WebAppInfo(url=f"{WEBAPP_URL}?uid={user_id}"
+                                                                       ))]
     ])
     await message.answer(
         f"Привет, {first_name}! 👋\n\n"
