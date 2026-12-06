@@ -30,12 +30,14 @@ class PgCursor:
         self._rows = rows or []
         self._as_dict = as_dict
     async def fetchone(self):
-        return tuple(self._rows[0].values()) if self._rows else None
+        if not self._rows:
+            return None
+        return dict(self._rows[0]) if self._as_dict else tuple(self._rows[0].values())
     async def fetchall(self):
         if self._as_dict:
             return [dict(r) for r in self._rows]
         return [tuple(r.values()) for r in self._rows]
-
+        
 class PgConn:
     def __init__(self):
         self.row_factory = None
